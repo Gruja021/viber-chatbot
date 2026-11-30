@@ -384,7 +384,7 @@ describe('chatwoot.webhook.controller', () => {
       expect(mockConversationService.findByChatwootConversationId).not.toHaveBeenCalled();
     });
 
-    it('reopens conversation instead of closing when status is human_active (first time)', async () => {
+    it('closes conversation when status is human_active (agent already responded)', async () => {
       const conversation = {
         id: 'conv-1',
         tenant_id: 't-1',
@@ -394,16 +394,10 @@ describe('chatwoot.webhook.controller', () => {
         conversation_status: 'human_active',
         reopen_count: 0,
       };
-      const tenant = {
-        id: 't-1',
-        chatwoot_api_token: 'token-123',
-        chatwoot_account_id: 1,
-      };
 
       mockConversationService.findByChatwootConversationId.mockResolvedValue(conversation as any);
-      mockTenantService.getById.mockResolvedValue(tenant as any);
-      mockChatwootService.reopenConversation.mockResolvedValue(true);
-      mockChatwootService.addInternalNote.mockResolvedValue(undefined);
+      mockConversationService.setStatus.mockResolvedValue(undefined);
+      mockConversationService.invalidateCache.mockResolvedValue(undefined);
 
       const res = makeRes();
       await handleChatwootWebhook(makeReq({
@@ -412,18 +406,9 @@ describe('chatwoot.webhook.controller', () => {
         id: 42,
       }), res);
 
-      expect(mockConversationService.setStatus).not.toHaveBeenCalled();
-      expect(mockChatwootService.reopenConversation).toHaveBeenCalledWith({
-        chatwootApiToken: 'token-123',
-        chatwootAccountId: 1,
-        conversationId: 42,
-      });
-      expect(mockConversationService.incrementReopenCount).toHaveBeenCalledWith('conv-1');
-      expect(mockChatwootService.addInternalNote).toHaveBeenCalledWith(
-        expect.objectContaining({
-          content: expect.stringContaining('ponovo otvorena'),
-        })
-      );
+      expect(mockChatwootService.reopenConversation).not.toHaveBeenCalled();
+      expect(mockConversationService.setStatus).toHaveBeenCalledWith('conv-1', 'closed');
+      expect(mockConversationService.invalidateCache).toHaveBeenCalledWith('t-1', 'telegram', 'user-1');
     });
 
     it('reopens conversation instead of closing when status is pending_human (first time)', async () => {
@@ -458,7 +443,7 @@ describe('chatwoot.webhook.controller', () => {
       expect(mockChatwootService.reopenConversation).toHaveBeenCalled();
     });
 
-    it('closes conversation when reopen limit reached (human_active, reopen_count=1)', async () => {
+    it('closes conversation when status is human_active regardless of reopen_count', async () => {
       const conversation = {
         id: 'conv-1',
         tenant_id: 't-1',
@@ -541,14 +526,14 @@ describe('chatwoot.webhook.controller', () => {
       expect(mockConversationService.setStatus).not.toHaveBeenCalled();
     });
 
-    it('does not add internal note when reopenConversation fails', async () => {
+    it('does not add internal note when reopenConversation fails (pending_human)', async () => {
       const conversation = {
         id: 'conv-1',
         tenant_id: 't-1',
         platform: 'viber' as const,
         platform_user_id: 'user-1',
         chatwoot_conversation_id: 42,
-        conversation_status: 'human_active',
+        conversation_status: 'pending_human',
         reopen_count: 0,
       };
       const tenant = {

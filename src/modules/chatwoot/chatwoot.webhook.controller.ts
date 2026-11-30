@@ -116,7 +116,7 @@ async function handleConversationResolved(payload: any): Promise<void> {
   // do NOT close it — reopen in Chatwoot so the agent can still respond.
   // This prevents auto-resolve from closing conversations over weekends/holidays.
   // Limit: only reopen once to avoid infinite reopen loops.
-  if (conversation.conversation_status === 'human_active' || conversation.conversation_status === 'pending_human') {
+  if (conversation.conversation_status === 'pending_human') {
     if ((conversation.reopen_count || 0) >= 1) {
       logger.info(
         { conversationId: conversation.id, chatwootConversationId, reopenCount: conversation.reopen_count },

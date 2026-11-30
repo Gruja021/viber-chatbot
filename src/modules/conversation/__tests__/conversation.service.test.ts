@@ -206,25 +206,19 @@ describe('conversationService', () => {
       expect(result.conversation_status).toBe('ai_active');
     });
 
-    it('resets ai_active conversation when session timeout expired (cache path has no status filter)', async () => {
+    it('does not reset ai_active conversation when session timeout expired on cache path', async () => {
       const oldDate = new Date(Date.now() - 100 * 60 * 60 * 1000); // 100 hours ago
       const staleConv = makeConversation({
         conversation_status: 'ai_active',
         updated_at: oldDate as any,
       });
-      const freshConv = makeConversation({ conversation_status: 'ai_active' });
 
-      mockRedis.get
-        .mockResolvedValueOnce(JSON.stringify(staleConv))
-        .mockResolvedValueOnce(null);
-      mockRepo.resetConversation.mockResolvedValue(undefined);
-      mockRedis.del.mockResolvedValue(1);
-      mockRepo.create.mockResolvedValue(freshConv);
+      mockRedis.get.mockResolvedValueOnce(JSON.stringify(staleConv));
 
       const result = await conversationService.getOrCreate('t-1', 'viber', 'v-1', 'Test User', 24);
 
-      // Cache path resets regardless of status (including ai_active)
-      expect(mockRepo.resetConversation).toHaveBeenCalledWith('conv-1');
+      // Cache path skips ai_active — no need to reset an active AI conversation
+      expect(mockRepo.resetConversation).not.toHaveBeenCalled();
       expect(result.conversation_status).toBe('ai_active');
     });
 

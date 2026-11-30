@@ -29,7 +29,7 @@ export const conversationRepository = {
       `INSERT INTO conversations (tenant_id, platform, platform_user_id, platform_user_name)
        VALUES ($1, $2, $3, $4)
        ON CONFLICT (tenant_id, platform, platform_user_id)
-       DO UPDATE SET platform_user_name = COALESCE($4, conversations.platform_user_name), updated_at = NOW()
+       DO UPDATE SET platform_user_name = COALESCE($4, conversations.platform_user_name)
        RETURNING *`,
       [tenantId, platform, platformUserId, platformUserName]
     );

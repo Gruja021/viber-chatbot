@@ -35,7 +35,7 @@ export const conversationService = {
       if (sessionTimeoutHours && conv.updated_at) {
         const updatedAt = new Date(conv.updated_at).getTime();
         const timeoutMs = sessionTimeoutHours * 60 * 60 * 1000;
-        if (Date.now() - updatedAt > timeoutMs) {
+        if (Date.now() - updatedAt > timeoutMs && conv.conversation_status !== 'ai_active') {
           logger.info({ conversationId: conv.id }, 'Session timeout expired, resetting conversation');
           await conversationRepository.resetConversation(conv.id);
           await redis.del(key);
