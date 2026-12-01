@@ -166,6 +166,32 @@ export const chatwootProvisioningService = {
     }
   },
 
+  async removeAgentFromAccount(
+    chatwootApiToken: string,
+    chatwootAccountId: number,
+    agentId: number
+  ): Promise<void> {
+    try {
+      await axios.delete(
+        `${CHATWOOT_BASE_URL}/api/v1/accounts/${chatwootAccountId}/agents/${agentId}`,
+        {
+          headers: {
+            'api_access_token': chatwootApiToken,
+            'Content-Type': 'application/json',
+          },
+        }
+      );
+
+      logger.info(
+        { chatwootAccountId, agentId },
+        'Agent removed from Chatwoot account'
+      );
+    } catch (err) {
+      logger.error({ err }, 'Failed to remove agent from Chatwoot account');
+      throw err;
+    }
+  },
+
   async listAgents(chatwootApiToken: string, chatwootAccountId: number): Promise<ChatwootAgent[]> {
     try {
       const response = await axios.get(

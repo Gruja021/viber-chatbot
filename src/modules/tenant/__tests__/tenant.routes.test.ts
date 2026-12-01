@@ -919,9 +919,21 @@ describe('tenant.routes integration', () => {
       expect(res.body.error).toContain('Chatwoot');
     });
 
-    it('returns 500 when Chatwoot API fails on remove', async () => {
+    it('returns 500 when Chatwoot API fails on remove from inbox', async () => {
       mockService.getById.mockResolvedValue(mockFullTenant as any);
       mockProvisioning.removeAgentFromInbox.mockRejectedValue(new Error('Chatwoot error'));
+
+      const res = await request(app)
+        .delete('/api/tenants/uuid-1/agents/10')
+        .set('Authorization', AUTH_HEADER);
+
+      expect(res.status).toBe(500);
+    });
+
+    it('returns 500 when Chatwoot API fails on remove from account', async () => {
+      mockService.getById.mockResolvedValue(mockFullTenant as any);
+      mockProvisioning.removeAgentFromInbox.mockResolvedValue(undefined);
+      mockProvisioning.removeAgentFromAccount.mockRejectedValue(new Error('Chatwoot error'));
 
       const res = await request(app)
         .delete('/api/tenants/uuid-1/agents/10')
@@ -933,6 +945,7 @@ describe('tenant.routes integration', () => {
     it('returns 204 on successful removal', async () => {
       mockService.getById.mockResolvedValue(mockFullTenant as any);
       mockProvisioning.removeAgentFromInbox.mockResolvedValue(undefined);
+      mockProvisioning.removeAgentFromAccount.mockResolvedValue(undefined);
 
       const res = await request(app)
         .delete('/api/tenants/uuid-1/agents/10')
@@ -941,6 +954,9 @@ describe('tenant.routes integration', () => {
       expect(res.status).toBe(204);
       expect(mockProvisioning.removeAgentFromInbox).toHaveBeenCalledWith(
         'cw-token', 1, 2, [10]
+      );
+      expect(mockProvisioning.removeAgentFromAccount).toHaveBeenCalledWith(
+        'cw-token', 1, 10
       );
     });
   });

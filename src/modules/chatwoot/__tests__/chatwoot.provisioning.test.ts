@@ -317,6 +317,29 @@ describe('chatwootProvisioningService', () => {
     });
   });
 
+  describe('removeAgentFromAccount', () => {
+    it('removes agent from account successfully', async () => {
+      mockAxios.delete.mockResolvedValue({ data: {} });
+
+      await chatwootProvisioningService.removeAgentFromAccount('cw-token', 1, 10);
+
+      expect(mockAxios.delete).toHaveBeenCalledWith(
+        expect.stringContaining('/accounts/1/agents/10'),
+        expect.objectContaining({
+          headers: expect.objectContaining({ 'api_access_token': 'cw-token' }),
+        })
+      );
+    });
+
+    it('throws on API error', async () => {
+      mockAxios.delete.mockRejectedValue(new Error('Not found'));
+
+      await expect(
+        chatwootProvisioningService.removeAgentFromAccount('cw-token', 1, 999)
+      ).rejects.toThrow('Not found');
+    });
+  });
+
   describe('createAccount', () => {
     it('creates account via Platform API', async () => {
       mockAxios.post.mockResolvedValue({

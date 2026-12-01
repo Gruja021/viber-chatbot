@@ -315,6 +315,12 @@ router.delete('/:id/agents/:agentId', async (req: Request, res: Response, next: 
       [agentId]
     );
 
+    await chatwootProvisioningService.removeAgentFromAccount(
+      tenant.chatwoot_api_token,
+      tenant.chatwoot_account_id,
+      agentId
+    );
+
     res.status(204).send();
   } catch (err) {
     next(err);
