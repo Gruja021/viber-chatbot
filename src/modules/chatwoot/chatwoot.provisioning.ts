@@ -335,7 +335,9 @@ export const chatwootProvisioningService = {
     });
 
     // 4. Setup webhook
-    const webhookUrl = `${options.webhookBaseUrl}/api/chatwoot/webhook`;
+    const webhookUrl = env.CHATWOOT_WEBHOOK_SECRET
+      ? `${options.webhookBaseUrl}/api/chatwoot/webhook?secret=${env.CHATWOOT_WEBHOOK_SECRET}`
+      : `${options.webhookBaseUrl}/api/chatwoot/webhook`;
     await this.setupWebhook({
       chatwootApiToken: user.access_token,
       chatwootAccountId: account.id,

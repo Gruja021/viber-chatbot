@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { chatwootProvisioningService } from '../chatwoot.provisioning';
+import { env } from '../../../config/env';
 
 jest.mock('axios');
 const mockAxios = axios as jest.Mocked<typeof axios>;
@@ -470,6 +471,37 @@ describe('chatwootProvisioningService', () => {
       });
 
       expect(mockAxios.post).toHaveBeenCalledTimes(5);
+    });
+
+    it('includes webhook secret in URL when CHATWOOT_WEBHOOK_SECRET is set', async () => {
+      const originalSecret = (env as any).CHATWOOT_WEBHOOK_SECRET;
+      (env as any).CHATWOOT_WEBHOOK_SECRET = 'test-secret-123';
+
+      // createAccount
+      mockAxios.post.mockResolvedValueOnce({ data: { id: 5, name: 'Test Corp' } });
+      // createAccountUser - create user
+      mockAxios.post.mockResolvedValueOnce({
+        data: { id: 10, name: 'Admin', email: 'admin@test.com', access_token: 'at-123' },
+      });
+      // createAccountUser - add to account
+      mockAxios.post.mockResolvedValueOnce({ data: {} });
+      // createInbox
+      mockAxios.post.mockResolvedValueOnce({ data: { id: 20, name: 'Test Inbox', channel_type: 'api' } });
+      // setupWebhook
+      mockAxios.post.mockResolvedValueOnce({ data: { id: 1 } });
+
+      await chatwootProvisioningService.provisionFullAccount({
+        platformToken: 'platform-token',
+        tenantSlug: 'test-corp',
+        firmName: 'Test Corp',
+        webhookBaseUrl: 'https://example.com',
+      });
+
+      // 5th call is setupWebhook
+      const webhookCall = mockAxios.post.mock.calls[4];
+      expect((webhookCall[1] as any).url).toBe('https://example.com/api/chatwoot/webhook?secret=test-secret-123');
+
+      (env as any).CHATWOOT_WEBHOOK_SECRET = originalSecret;
     });
 
     it('throws if account creation fails', async () => {
