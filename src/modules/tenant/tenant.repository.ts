@@ -208,6 +208,14 @@ export const tenantRepository = {
     return rows[0] ? decryptTenantTokens(rows[0]) : null;
   },
 
+  async findByChatwootAccountId(chatwootAccountId: number): Promise<Tenant | null> {
+    const { rows } = await pool.query<Tenant>(
+      'SELECT * FROM tenants WHERE chatwoot_account_id = $1 AND status = $2',
+      [chatwootAccountId, 'active']
+    );
+    return rows[0] ? decryptTenantTokens(rows[0]) : null;
+  },
+
   async deactivate(id: string): Promise<Tenant | null> {
     const { rows } = await pool.query<Tenant>(
       `UPDATE tenants SET status = 'inactive', updated_at = NOW() WHERE id = $1 RETURNING *`,

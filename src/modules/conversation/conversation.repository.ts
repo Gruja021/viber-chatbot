@@ -102,7 +102,14 @@ export const conversationRepository = {
     );
   },
 
-  async findByChatwootConversationId(chatwootConversationId: number): Promise<Conversation | null> {
+  async findByChatwootConversationId(chatwootConversationId: number, tenantId?: string): Promise<Conversation | null> {
+    if (tenantId) {
+      const { rows } = await pool.query<Conversation>(
+        'SELECT * FROM conversations WHERE chatwoot_conversation_id = $1 AND tenant_id = $2',
+        [chatwootConversationId, tenantId]
+      );
+      return rows[0] || null;
+    }
     const { rows } = await pool.query<Conversation>(
       'SELECT * FROM conversations WHERE chatwoot_conversation_id = $1',
       [chatwootConversationId]

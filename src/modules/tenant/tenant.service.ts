@@ -188,6 +188,10 @@ export const tenantService = {
     return toPublic(updated);
   },
 
+  async getByChatwootAccountId(chatwootAccountId: number): Promise<Tenant | null> {
+    return tenantRepository.findByChatwootAccountId(chatwootAccountId);
+  },
+
   async provisionChatwoot(tenantId: string, slug: string, firmName: string): Promise<void> {
     try {
       await tenantRepository.updateChatwootSetupStatus(tenantId, 'pending');

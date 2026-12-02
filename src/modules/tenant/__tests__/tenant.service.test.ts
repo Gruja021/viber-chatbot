@@ -107,6 +107,24 @@ describe('tenantService', () => {
     });
   });
 
+  describe('getByChatwootAccountId', () => {
+    it('delegates to repository findByChatwootAccountId', async () => {
+      const tenant = makeTenant({ chatwoot_account_id: 5 });
+      mockRepo.findByChatwootAccountId.mockResolvedValue(tenant);
+
+      const result = await tenantService.getByChatwootAccountId(5);
+      expect(result).toEqual(tenant);
+      expect(mockRepo.findByChatwootAccountId).toHaveBeenCalledWith(5);
+    });
+
+    it('returns null when no tenant matches', async () => {
+      mockRepo.findByChatwootAccountId.mockResolvedValue(null);
+
+      const result = await tenantService.getByChatwootAccountId(999);
+      expect(result).toBeNull();
+    });
+  });
+
   describe('getById', () => {
     it('always fetches from DB for full tenant data', async () => {
       const tenant = makeTenant();

@@ -416,6 +416,26 @@ describe('tenantRepository', () => {
     });
   });
 
+  describe('findByChatwootAccountId', () => {
+    it('returns active tenant by chatwoot_account_id', async () => {
+      const tenant = { id: 'uuid-1', slug: 'test', chatwoot_account_id: 5, status: 'active', viber_auth_token: null, telegram_bot_token: null, openai_api_key: null, chatwoot_api_token: null };
+      mockQuery.mockResolvedValue({ rows: [tenant] });
+
+      const result = await tenantRepository.findByChatwootAccountId(5);
+      expect(result).toMatchObject({ id: 'uuid-1', chatwoot_account_id: 5 });
+      expect(mockQuery).toHaveBeenCalledWith(
+        'SELECT * FROM tenants WHERE chatwoot_account_id = $1 AND status = $2',
+        [5, 'active']
+      );
+    });
+
+    it('returns null when not found', async () => {
+      mockQuery.mockResolvedValue({ rows: [] });
+      const result = await tenantRepository.findByChatwootAccountId(999);
+      expect(result).toBeNull();
+    });
+  });
+
   describe('updateChatwootSetupStatus', () => {
     it('updates status to pending with null error', async () => {
       const updated = { id: 'uuid-1', chatwoot_setup_status: 'pending', chatwoot_setup_error: null };

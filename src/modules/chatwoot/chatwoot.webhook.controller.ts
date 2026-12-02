@@ -44,12 +44,21 @@ export async function handleChatwootWebhook(req: Request, res: Response) {
     const content = payload.content;
     if (!content) return;
 
-    logger.info({ chatwootConversationId }, 'Agent response received from Chatwoot');
+    // Resolve tenant from Chatwoot account_id for tenant-safe lookup
+    const chatwootAccountId = payload.account?.id;
+    let tenant = null;
+    if (chatwootAccountId) {
+      tenant = await tenantService.getByChatwootAccountId(chatwootAccountId);
+    }
 
-    // Find our conversation by Chatwoot conversation ID
-    const conversation = await conversationService.findByChatwootConversationId(chatwootConversationId);
+    const tenantId = tenant?.id;
+
+    logger.info({ chatwootConversationId, chatwootAccountId, tenantId }, 'Agent response received from Chatwoot');
+
+    // Find our conversation by Chatwoot conversation ID (scoped to tenant when available)
+    const conversation = await conversationService.findByChatwootConversationId(chatwootConversationId, tenantId);
     if (!conversation) {
-      logger.warn({ chatwootConversationId }, 'No conversation found for Chatwoot ID');
+      logger.warn({ chatwootConversationId, tenantId }, 'No conversation found for Chatwoot ID');
       return;
     }
 
@@ -60,8 +69,10 @@ export async function handleChatwootWebhook(req: Request, res: Response) {
     await conversationService.clearPendingAgent(conversation.id);
     await conversationService.setStatus(conversation.id, 'human_active');
 
-    // Load tenant to get platform tokens
-    const tenant = await tenantService.getById(conversation.tenant_id);
+    // Load full tenant (with tokens) if not already loaded, or if lookup was without account_id
+    if (!tenant) {
+      tenant = await tenantService.getById(conversation.tenant_id);
+    }
     if (!tenant) {
       logger.warn({ tenantId: conversation.tenant_id }, 'Tenant not found for Chatwoot webhook');
       return;
@@ -104,11 +115,19 @@ async function handleConversationResolved(payload: any): Promise<void> {
   const chatwootConversationId = payload.id || payload.conversation?.id;
   if (!chatwootConversationId) return;
 
-  logger.info({ chatwootConversationId }, 'Conversation resolved in Chatwoot');
+  // Resolve tenant from Chatwoot account_id for tenant-safe lookup
+  const chatwootAccountId = payload.account?.id;
+  let tenantId: string | undefined;
+  if (chatwootAccountId) {
+    const tenant = await tenantService.getByChatwootAccountId(chatwootAccountId);
+    tenantId = tenant?.id;
+  }
 
-  const conversation = await conversationService.findByChatwootConversationId(chatwootConversationId);
+  logger.info({ chatwootConversationId, chatwootAccountId, tenantId }, 'Conversation resolved in Chatwoot');
+
+  const conversation = await conversationService.findByChatwootConversationId(chatwootConversationId, tenantId);
   if (!conversation) {
-    logger.warn({ chatwootConversationId }, 'No conversation found for resolved Chatwoot ID');
+    logger.warn({ chatwootConversationId, tenantId }, 'No conversation found for resolved Chatwoot ID');
     return;
   }
 

@@ -142,7 +142,7 @@ export const conversationService = {
     await conversationRepository.incrementReopenCount(conversationId);
   },
 
-  async findByChatwootConversationId(chatwootConversationId: number): Promise<Conversation | null> {
-    return conversationRepository.findByChatwootConversationId(chatwootConversationId);
+  async findByChatwootConversationId(chatwootConversationId: number, tenantId?: string): Promise<Conversation | null> {
+    return conversationRepository.findByChatwootConversationId(chatwootConversationId, tenantId);
   },
 };

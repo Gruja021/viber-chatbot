@@ -216,6 +216,18 @@ describe('conversationRepository', () => {
       const result = await conversationRepository.findByChatwootConversationId(999);
       expect(result).toBeNull();
     });
+
+    it('filters by tenant_id when provided', async () => {
+      const conv = { id: 'conv-1', chatwoot_conversation_id: 42, tenant_id: 't-1' };
+      mockQuery.mockResolvedValue({ rows: [conv] });
+
+      const result = await conversationRepository.findByChatwootConversationId(42, 't-1');
+      expect(result).toEqual(conv);
+      expect(mockQuery).toHaveBeenCalledWith(
+        expect.stringContaining('tenant_id = $2'),
+        [42, 't-1']
+      );
+    });
   });
 
   describe('addMessage', () => {

@@ -105,12 +105,12 @@ describe('chatwoot.webhook.controller', () => {
       telegram_bot_token: null,
     };
 
+    mockTenantService.getByChatwootAccountId.mockResolvedValue(tenant as any);
     mockConversationService.findByChatwootConversationId.mockResolvedValue(conversation as any);
     mockAgentTimeoutService.cancelTimeout.mockResolvedValue(undefined);
     mockConversationService.clearPendingAgent.mockResolvedValue(undefined);
     mockConversationService.setStatus.mockResolvedValue(undefined);
     mockConversationService.invalidateCache.mockResolvedValue(undefined);
-    mockTenantService.getById.mockResolvedValue(tenant as any);
     mockViberService.sendTextMessage.mockResolvedValue(undefined);
     mockConversationService.addMessage.mockResolvedValue({} as any);
 
@@ -119,10 +119,13 @@ describe('chatwoot.webhook.controller', () => {
       event: 'message_created',
       message_type: 'outgoing',
       sender: { type: 'user', name: 'Agent Name' },
+      account: { id: 1 },
       conversation: { id: 42 },
       content: 'Agent reply here',
     }), res);
 
+    expect(mockTenantService.getByChatwootAccountId).toHaveBeenCalledWith(1);
+    expect(mockConversationService.findByChatwootConversationId).toHaveBeenCalledWith(42, 't-1');
     expect(mockAgentTimeoutService.cancelTimeout).toHaveBeenCalledWith('conv-1');
     expect(mockConversationService.clearPendingAgent).toHaveBeenCalledWith('conv-1');
     expect(mockConversationService.setStatus).toHaveBeenCalledWith('conv-1', 'human_active');
@@ -165,12 +168,12 @@ describe('chatwoot.webhook.controller', () => {
       telegram_bot_token: 'tg-token',
     };
 
+    mockTenantService.getByChatwootAccountId.mockResolvedValue(tenant as any);
     mockConversationService.findByChatwootConversationId.mockResolvedValue(conversation as any);
     mockAgentTimeoutService.cancelTimeout.mockResolvedValue(undefined);
     mockConversationService.clearPendingAgent.mockResolvedValue(undefined);
     mockConversationService.setStatus.mockResolvedValue(undefined);
     mockConversationService.invalidateCache.mockResolvedValue(undefined);
-    mockTenantService.getById.mockResolvedValue(tenant as any);
     mockTelegramService.sendTextMessage.mockResolvedValue(undefined);
     mockConversationService.addMessage.mockResolvedValue({} as any);
 
@@ -179,10 +182,12 @@ describe('chatwoot.webhook.controller', () => {
       event: 'message_created',
       message_type: 'outgoing',
       sender: { type: 'user', name: 'Agent' },
+      account: { id: 1 },
       conversation: { id: 55 },
       content: 'Telegram agent reply',
     }), res);
 
+    expect(mockConversationService.findByChatwootConversationId).toHaveBeenCalledWith(55, 't-1');
     expect(mockTelegramService.sendTextMessage).toHaveBeenCalledWith(
       'tg-token', '789', 'Telegram agent reply'
     );
@@ -193,6 +198,7 @@ describe('chatwoot.webhook.controller', () => {
   });
 
   it('does nothing when conversation not found', async () => {
+    mockTenantService.getByChatwootAccountId.mockResolvedValue(null);
     mockConversationService.findByChatwootConversationId.mockResolvedValue(null);
 
     const res = makeRes();
@@ -200,6 +206,7 @@ describe('chatwoot.webhook.controller', () => {
       event: 'message_created',
       message_type: 'outgoing',
       sender: { type: 'user' },
+      account: { id: 99 },
       conversation: { id: 999 },
       content: 'Agent reply',
     }), res);
@@ -262,6 +269,7 @@ describe('chatwoot.webhook.controller', () => {
       updated_at: new Date(),
     };
 
+    mockTenantService.getByChatwootAccountId.mockResolvedValue(null);
     mockConversationService.findByChatwootConversationId.mockResolvedValue(conversation as any);
     mockAgentTimeoutService.cancelTimeout.mockResolvedValue(undefined);
     mockConversationService.clearPendingAgent.mockResolvedValue(undefined);
@@ -273,6 +281,7 @@ describe('chatwoot.webhook.controller', () => {
       event: 'message_created',
       message_type: 'outgoing',
       sender: { type: 'user', name: 'Agent' },
+      account: { id: 99 },
       conversation: { id: 42 },
       content: 'Agent reply',
     }), res);
@@ -283,6 +292,7 @@ describe('chatwoot.webhook.controller', () => {
   });
 
   it('catches and logs errors without crashing', async () => {
+    mockTenantService.getByChatwootAccountId.mockResolvedValue(null);
     mockConversationService.findByChatwootConversationId.mockRejectedValue(new Error('DB error'));
 
     const res = makeRes();
@@ -290,6 +300,7 @@ describe('chatwoot.webhook.controller', () => {
       event: 'message_created',
       message_type: 'outgoing',
       sender: { type: 'user' },
+      account: { id: 1 },
       conversation: { id: 42 },
       content: 'Agent reply',
     }), res);
@@ -299,6 +310,8 @@ describe('chatwoot.webhook.controller', () => {
   });
 
   describe('conversation_resolved', () => {
+    const resolvedTenant = { id: 't-1', chatwoot_account_id: 1 };
+
     it('sets status to closed on conversation_status_changed resolved (ai_active)', async () => {
       const conversation = {
         id: 'conv-1',
@@ -309,6 +322,7 @@ describe('chatwoot.webhook.controller', () => {
         conversation_status: 'ai_active',
       };
 
+      mockTenantService.getByChatwootAccountId.mockResolvedValue(resolvedTenant as any);
       mockConversationService.findByChatwootConversationId.mockResolvedValue(conversation as any);
       mockConversationService.setStatus.mockResolvedValue(undefined);
       mockConversationService.invalidateCache.mockResolvedValue(undefined);
@@ -318,13 +332,16 @@ describe('chatwoot.webhook.controller', () => {
         event: 'conversation_status_changed',
         status: 'resolved',
         id: 42,
+        account: { id: 1 },
       }), res);
 
+      expect(mockConversationService.findByChatwootConversationId).toHaveBeenCalledWith(42, 't-1');
       expect(mockConversationService.setStatus).toHaveBeenCalledWith('conv-1', 'closed');
       expect(mockConversationService.invalidateCache).toHaveBeenCalledWith('t-1', 'viber', 'user-1');
     });
 
     it('does nothing when resolved conversation not found', async () => {
+      mockTenantService.getByChatwootAccountId.mockResolvedValue(null);
       mockConversationService.findByChatwootConversationId.mockResolvedValue(null);
 
       const res = makeRes();
@@ -332,6 +349,7 @@ describe('chatwoot.webhook.controller', () => {
         event: 'conversation_status_changed',
         status: 'resolved',
         id: 999,
+        account: { id: 99 },
       }), res);
 
       expect(mockConversationService.setStatus).not.toHaveBeenCalled();
@@ -346,6 +364,7 @@ describe('chatwoot.webhook.controller', () => {
         chatwoot_conversation_id: 42,
       };
 
+      mockTenantService.getByChatwootAccountId.mockResolvedValue(resolvedTenant as any);
       mockConversationService.findByChatwootConversationId.mockResolvedValue(conversation as any);
       mockConversationService.setStatus.mockResolvedValue(undefined);
       mockConversationService.invalidateCache.mockResolvedValue(undefined);
@@ -355,10 +374,11 @@ describe('chatwoot.webhook.controller', () => {
         event: 'conversation_status_changed',
         status: 'resolved',
         conversation: { id: 42 },
+        account: { id: 1 },
         // no top-level id
       }), res);
 
-      expect(mockConversationService.findByChatwootConversationId).toHaveBeenCalledWith(42);
+      expect(mockConversationService.findByChatwootConversationId).toHaveBeenCalledWith(42, 't-1');
       expect(mockConversationService.setStatus).toHaveBeenCalledWith('conv-1', 'closed');
     });
 
@@ -395,6 +415,7 @@ describe('chatwoot.webhook.controller', () => {
         reopen_count: 0,
       };
 
+      mockTenantService.getByChatwootAccountId.mockResolvedValue(resolvedTenant as any);
       mockConversationService.findByChatwootConversationId.mockResolvedValue(conversation as any);
       mockConversationService.setStatus.mockResolvedValue(undefined);
       mockConversationService.invalidateCache.mockResolvedValue(undefined);
@@ -404,6 +425,7 @@ describe('chatwoot.webhook.controller', () => {
         event: 'conversation_status_changed',
         status: 'resolved',
         id: 42,
+        account: { id: 1 },
       }), res);
 
       expect(mockChatwootService.reopenConversation).not.toHaveBeenCalled();
@@ -427,6 +449,7 @@ describe('chatwoot.webhook.controller', () => {
         chatwoot_account_id: 1,
       };
 
+      mockTenantService.getByChatwootAccountId.mockResolvedValue(tenant as any);
       mockConversationService.findByChatwootConversationId.mockResolvedValue(conversation as any);
       mockTenantService.getById.mockResolvedValue(tenant as any);
       mockChatwootService.reopenConversation.mockResolvedValue(true);
@@ -437,6 +460,7 @@ describe('chatwoot.webhook.controller', () => {
         event: 'conversation_status_changed',
         status: 'resolved',
         id: 42,
+        account: { id: 1 },
       }), res);
 
       expect(mockConversationService.setStatus).not.toHaveBeenCalled();
@@ -454,6 +478,7 @@ describe('chatwoot.webhook.controller', () => {
         reopen_count: 1,
       };
 
+      mockTenantService.getByChatwootAccountId.mockResolvedValue(resolvedTenant as any);
       mockConversationService.findByChatwootConversationId.mockResolvedValue(conversation as any);
       mockConversationService.setStatus.mockResolvedValue(undefined);
       mockConversationService.invalidateCache.mockResolvedValue(undefined);
@@ -463,6 +488,7 @@ describe('chatwoot.webhook.controller', () => {
         event: 'conversation_status_changed',
         status: 'resolved',
         id: 42,
+        account: { id: 1 },
       }), res);
 
       expect(mockChatwootService.reopenConversation).not.toHaveBeenCalled();
@@ -481,6 +507,7 @@ describe('chatwoot.webhook.controller', () => {
         reopen_count: 1,
       };
 
+      mockTenantService.getByChatwootAccountId.mockResolvedValue(resolvedTenant as any);
       mockConversationService.findByChatwootConversationId.mockResolvedValue(conversation as any);
       mockConversationService.setStatus.mockResolvedValue(undefined);
       mockConversationService.invalidateCache.mockResolvedValue(undefined);
@@ -490,6 +517,7 @@ describe('chatwoot.webhook.controller', () => {
         event: 'conversation_status_changed',
         status: 'resolved',
         id: 42,
+        account: { id: 1 },
       }), res);
 
       expect(mockChatwootService.reopenConversation).not.toHaveBeenCalled();
@@ -512,6 +540,7 @@ describe('chatwoot.webhook.controller', () => {
         chatwoot_account_id: null,
       };
 
+      mockTenantService.getByChatwootAccountId.mockResolvedValue(null);
       mockConversationService.findByChatwootConversationId.mockResolvedValue(conversation as any);
       mockTenantService.getById.mockResolvedValue(tenant as any);
 
@@ -520,6 +549,7 @@ describe('chatwoot.webhook.controller', () => {
         event: 'conversation_status_changed',
         status: 'resolved',
         id: 42,
+        account: { id: 99 },
       }), res);
 
       expect(mockChatwootService.reopenConversation).not.toHaveBeenCalled();
@@ -542,6 +572,7 @@ describe('chatwoot.webhook.controller', () => {
         chatwoot_account_id: 1,
       };
 
+      mockTenantService.getByChatwootAccountId.mockResolvedValue(tenant as any);
       mockConversationService.findByChatwootConversationId.mockResolvedValue(conversation as any);
       mockTenantService.getById.mockResolvedValue(tenant as any);
       mockChatwootService.reopenConversation.mockResolvedValue(false);
@@ -551,6 +582,7 @@ describe('chatwoot.webhook.controller', () => {
         event: 'conversation_status_changed',
         status: 'resolved',
         id: 42,
+        account: { id: 1 },
       }), res);
 
       expect(mockChatwootService.reopenConversation).toHaveBeenCalled();
@@ -569,6 +601,7 @@ describe('chatwoot.webhook.controller', () => {
         conversation_status: 'closed',
       };
 
+      mockTenantService.getByChatwootAccountId.mockResolvedValue(resolvedTenant as any);
       mockConversationService.findByChatwootConversationId.mockResolvedValue(conversation as any);
       mockConversationService.setStatus.mockResolvedValue(undefined);
       mockConversationService.invalidateCache.mockResolvedValue(undefined);
@@ -577,11 +610,110 @@ describe('chatwoot.webhook.controller', () => {
       await handleChatwootWebhook(makeReq({
         event: 'conversation_status_changed',
         status: 'resolved',
+        account: { id: 1 },
         id: 42,
       }), res);
 
       expect(mockConversationService.setStatus).toHaveBeenCalledWith('conv-1', 'closed');
       expect(mockChatwootService.reopenConversation).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('tenant isolation', () => {
+    it('scopes conversation lookup by tenant_id derived from account.id', async () => {
+      const tenantA = { id: 't-A', slug: 'tenant-a', firm_name: 'Firm A', viber_auth_token: 'vtoken-a', telegram_bot_token: null };
+      const tenantB = { id: 't-B', slug: 'tenant-b', firm_name: 'Firm B', viber_auth_token: null, telegram_bot_token: 'tg-token-b' };
+
+      const conversationB = {
+        id: 'conv-B',
+        tenant_id: 't-B',
+        platform: 'telegram' as const,
+        platform_user_id: 'user-B',
+        platform_user_name: 'User B',
+        chatwoot_conversation_id: 1,
+        is_handover: false,
+        handover_until: null,
+        pending_agent_response: true,
+        agent_routed_at: new Date(),
+        conversation_status: 'pending_human',
+        created_at: new Date(),
+        updated_at: new Date(),
+      };
+
+      // Account ID 2 belongs to tenant B
+      mockTenantService.getByChatwootAccountId.mockResolvedValue(tenantB as any);
+      mockConversationService.findByChatwootConversationId.mockResolvedValue(conversationB as any);
+      mockAgentTimeoutService.cancelTimeout.mockResolvedValue(undefined);
+      mockConversationService.clearPendingAgent.mockResolvedValue(undefined);
+      mockConversationService.setStatus.mockResolvedValue(undefined);
+      mockConversationService.invalidateCache.mockResolvedValue(undefined);
+      mockTelegramService.sendTextMessage.mockResolvedValue(undefined);
+      mockConversationService.addMessage.mockResolvedValue({} as any);
+
+      const res = makeRes();
+      await handleChatwootWebhook(makeReq({
+        event: 'message_created',
+        message_type: 'outgoing',
+        sender: { type: 'user', name: 'Agent' },
+        account: { id: 2 },
+        conversation: { id: 1 },
+        content: 'Reply for tenant B',
+      }), res);
+
+      // Must look up tenant by Chatwoot account ID
+      expect(mockTenantService.getByChatwootAccountId).toHaveBeenCalledWith(2);
+      // Must scope conversation lookup to tenant B
+      expect(mockConversationService.findByChatwootConversationId).toHaveBeenCalledWith(1, 't-B');
+      // Must send to tenant B's Telegram user, not tenant A's Viber user
+      expect(mockTelegramService.sendTextMessage).toHaveBeenCalledWith('tg-token-b', 'user-B', 'Reply for tenant B');
+      expect(mockViberService.sendTextMessage).not.toHaveBeenCalled();
+    });
+
+    it('falls back to unscoped lookup when account.id is missing from payload', async () => {
+      const conversation = {
+        id: 'conv-1',
+        tenant_id: 't-1',
+        platform: 'viber' as const,
+        platform_user_id: 'user-1',
+        platform_user_name: 'User',
+        chatwoot_conversation_id: 42,
+        is_handover: false,
+        handover_until: null,
+        pending_agent_response: true,
+        agent_routed_at: new Date(),
+        conversation_status: 'pending_human',
+        created_at: new Date(),
+        updated_at: new Date(),
+      };
+
+      const tenant = { id: 't-1', slug: 'test', firm_name: 'Test', viber_auth_token: 'vtoken', telegram_bot_token: null };
+
+      mockConversationService.findByChatwootConversationId.mockResolvedValue(conversation as any);
+      mockAgentTimeoutService.cancelTimeout.mockResolvedValue(undefined);
+      mockConversationService.clearPendingAgent.mockResolvedValue(undefined);
+      mockConversationService.setStatus.mockResolvedValue(undefined);
+      mockConversationService.invalidateCache.mockResolvedValue(undefined);
+      mockTenantService.getById.mockResolvedValue(tenant as any);
+      mockViberService.sendTextMessage.mockResolvedValue(undefined);
+      mockConversationService.addMessage.mockResolvedValue({} as any);
+
+      const res = makeRes();
+      await handleChatwootWebhook(makeReq({
+        event: 'message_created',
+        message_type: 'outgoing',
+        sender: { type: 'user', name: 'Agent' },
+        // no account field
+        conversation: { id: 42 },
+        content: 'Agent reply',
+      }), res);
+
+      // Should NOT call getByChatwootAccountId
+      expect(mockTenantService.getByChatwootAccountId).not.toHaveBeenCalled();
+      // Should fall back to unscoped lookup (tenantId = undefined)
+      expect(mockConversationService.findByChatwootConversationId).toHaveBeenCalledWith(42, undefined);
+      // Should still work by loading tenant via getById
+      expect(mockTenantService.getById).toHaveBeenCalledWith('t-1');
+      expect(mockViberService.sendTextMessage).toHaveBeenCalled();
     });
   });
 });

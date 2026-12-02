@@ -339,7 +339,16 @@ describe('conversationService', () => {
 
       const result = await conversationService.findByChatwootConversationId(42);
       expect(result).toEqual(conv);
-      expect(mockRepo.findByChatwootConversationId).toHaveBeenCalledWith(42);
+      expect(mockRepo.findByChatwootConversationId).toHaveBeenCalledWith(42, undefined);
+    });
+
+    it('findByChatwootConversationId passes tenantId to repository', async () => {
+      const conv = makeConversation({ chatwoot_conversation_id: 42, tenant_id: 't-1' });
+      mockRepo.findByChatwootConversationId.mockResolvedValue(conv);
+
+      const result = await conversationService.findByChatwootConversationId(42, 't-1');
+      expect(result).toEqual(conv);
+      expect(mockRepo.findByChatwootConversationId).toHaveBeenCalledWith(42, 't-1');
     });
   });
 });
