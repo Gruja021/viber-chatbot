@@ -35,6 +35,7 @@ interface TenantCacheEntry {
   bonus_credits: number;
   per_conversation_message_limit: number | null;
   auto_escalate_media: boolean;
+  widget_color: string | null;
   status: string;
   created_at: Date;
   updated_at: Date;
@@ -67,6 +68,7 @@ function toCacheEntry(tenant: Tenant): TenantCacheEntry {
     bonus_credits: tenant.bonus_credits,
     per_conversation_message_limit: tenant.per_conversation_message_limit,
     auto_escalate_media: tenant.auto_escalate_media,
+    widget_color: tenant.widget_color,
     status: tenant.status,
     created_at: tenant.created_at,
     updated_at: tenant.updated_at,
@@ -101,6 +103,7 @@ function toPublic(tenant: Tenant): TenantPublic {
     per_conversation_message_limit: tenant.per_conversation_message_limit,
     credit_limit_message: tenant.credit_limit_message,
     auto_escalate_media: tenant.auto_escalate_media,
+    widget_color: tenant.widget_color,
     status: tenant.status,
     created_at: tenant.created_at,
     updated_at: tenant.updated_at,

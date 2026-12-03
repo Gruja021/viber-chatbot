@@ -6,6 +6,7 @@ import { conversationService } from '../conversation/conversation.service';
 import { aiService } from '../ai/ai.service';
 import { viberService } from '../webhook/viber.service';
 import { telegramService } from '../webhook/telegram.service';
+import { webChatService } from '../web-chat/web-chat.service';
 import { chatwootService } from '../chatwoot/chatwoot.service';
 import { tenantService } from '../tenant/tenant.service';
 import { aiCreditsService } from '../ai-credits/ai-credits.service';
@@ -62,7 +63,9 @@ async function sendPlatformMessage(
   platformUserId: string,
   text: string
 ): Promise<void> {
-  if (platform === 'telegram' && tenant.telegram_bot_token) {
+  if (platform === 'web') {
+    webChatService.sendMessage(tenant.id, platformUserId, text, 'bot');
+  } else if (platform === 'telegram' && tenant.telegram_bot_token) {
     await telegramService.sendTextMessage(tenant.telegram_bot_token, platformUserId, text);
   } else {
     await viberService.sendTextMessage({

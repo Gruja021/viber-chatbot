@@ -287,6 +287,30 @@ import { Tenant, TenantHealthResponse, CreditUsageSummary } from '../../core/mod
           </mat-card>
         }
 
+        <!-- Web Chat Widget -->
+        <mat-card>
+          <mat-card-header><mat-card-title>Web Chat Widget</mat-card-title></mat-card-header>
+          <mat-card-content>
+            <p style="margin-bottom: 12px;">
+              Embed this code on your website to add the chat widget:
+            </p>
+            <div class="embed-code-block">
+              <code class="embed-code">{{ getEmbedCode() }}</code>
+              <button mat-icon-button class="copy-btn" (click)="copyEmbedCode()" title="Copy to clipboard">
+                <mat-icon>content_copy</mat-icon>
+              </button>
+            </div>
+            @if (tenant()!.widget_color) {
+              <div class="widget-color-preview" style="margin-top: 12px;">
+                <span>Widget Color:</span>
+                <span class="color-swatch-detail"
+                      [style.background]="tenant()!.widget_color"></span>
+                <code>{{ tenant()!.widget_color }}</code>
+              </div>
+            }
+          </mat-card-content>
+        </mat-card>
+
         <!-- Working Hours -->
         @if (hasWorkingHours()) {
           <mat-card>
@@ -376,6 +400,36 @@ import { Tenant, TenantHealthResponse, CreditUsageSummary } from '../../core/mod
     .credit-text { margin: 8px 0 4px; font-weight: 500; }
     .credit-bonus { color: #2e7d32; font-size: 13px; margin: 0; }
     .credit-reset { color: #666; font-size: 13px; margin: 4px 0 0; }
+    .embed-code-block {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #f5f5f5;
+      padding: 12px 16px;
+      border-radius: 8px;
+      overflow-x: auto;
+    }
+    .embed-code {
+      font-family: monospace;
+      font-size: 13px;
+      white-space: nowrap;
+      flex: 1;
+      user-select: all;
+    }
+    .copy-btn { flex-shrink: 0; }
+    .widget-color-preview {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+    }
+    .color-swatch-detail {
+      display: inline-block;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid #e0e0e0;
+    }
   `],
 })
 export class TenantDetailComponent implements OnInit {
@@ -414,6 +468,21 @@ export class TenantDetailComponent implements OnInit {
       pdf_analysis: 'PDF Analysis',
     };
     return labels[type] || type;
+  }
+
+  getEmbedCode(): string {
+    const t = this.tenant();
+    if (!t) return '';
+    const colorAttr = t.widget_color ? ` data-color="${t.widget_color}"` : '';
+    return `<script src="https://app.tellvivo.com/widget.js" data-tenant="${t.slug}"${colorAttr}></script>`;
+  }
+
+  copyEmbedCode(): void {
+    const code = this.getEmbedCode();
+    navigator.clipboard.writeText(code).then(
+      () => this.snackBar.open('Embed code copied to clipboard', 'OK', { duration: 3000 }),
+      () => this.snackBar.open('Failed to copy', 'OK', { duration: 3000 })
+    );
   }
 
   hasWorkingHours(): boolean {

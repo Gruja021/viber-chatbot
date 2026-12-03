@@ -278,6 +278,28 @@ const DAYS: DayOfWeek[] = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday
             </mat-card-content>
           </mat-card>
 
+          <!-- Web Chat Widget -->
+          <mat-card>
+            <mat-card-header><mat-card-title>Web Chat Widget</mat-card-title></mat-card-header>
+            <mat-card-content>
+              <div class="color-picker-row">
+                <mat-form-field appearance="outline">
+                  <mat-label>Widget Color</mat-label>
+                  <input matInput formControlName="widget_color" placeholder="#7C3AED"
+                         maxlength="7">
+                  @if (form.get('widget_color')?.hasError('pattern')) {
+                    <mat-error>Must be a valid hex color (e.g., #FF6B35)</mat-error>
+                  }
+                  <mat-hint>Hex color for the chat widget. Leave empty for default.</mat-hint>
+                </mat-form-field>
+                @if (form.get('widget_color')?.value) {
+                  <span class="color-swatch"
+                        [style.background]="form.get('widget_color')?.value"></span>
+                }
+              </div>
+            </mat-card-content>
+          </mat-card>
+
           <!-- Handover Keywords -->
           <mat-card>
             <mat-card-header><mat-card-title>Handover Keywords</mat-card-title></mat-card-header>
@@ -340,6 +362,19 @@ const DAYS: DayOfWeek[] = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday
     }
     .center { display: flex; justify-content: center; padding: 32px; }
     .hint { color: #999; font-style: italic; font-size: 13px; }
+    .color-picker-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .color-swatch {
+      display: inline-block;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 2px solid #e0e0e0;
+      flex-shrink: 0;
+    }
   `],
 })
 export class TenantFormComponent implements OnInit {
@@ -378,6 +413,7 @@ export class TenantFormComponent implements OnInit {
     bonus_credits: [0],
     credit_limit_message: [''],
     auto_escalate_media: [true],
+    widget_color: ['', [Validators.pattern(/^#[0-9A-Fa-f]{6}$/)]],
     timezone: ['Europe/Belgrade'],
     working_hours: this.fb.group(
       DAYS.reduce((acc, day) => {
@@ -462,6 +498,7 @@ export class TenantFormComponent implements OnInit {
       bonus_credits: raw.bonus_credits ?? 0,
       credit_limit_message: raw.credit_limit_message || null,
       auto_escalate_media: raw.auto_escalate_media,
+      widget_color: raw.widget_color || null,
       timezone: raw.timezone || undefined,
       working_hours: Object.keys(workingHours).length ? workingHours : undefined,
       handover_keywords: this.handoverKeywords.length ? this.handoverKeywords : undefined,
@@ -527,6 +564,7 @@ export class TenantFormComponent implements OnInit {
           bonus_credits: t.bonus_credits ?? 0,
           credit_limit_message: t.credit_limit_message || '',
           auto_escalate_media: t.auto_escalate_media ?? true,
+          widget_color: t.widget_color || '',
           timezone: t.timezone || 'Europe/Belgrade',
         });
 

@@ -4,6 +4,7 @@ import { conversationService } from '../conversation/conversation.service';
 import { agentTimeoutService } from '../agent-timeout/agent-timeout.service';
 import { viberService } from '../webhook/viber.service';
 import { telegramService } from '../webhook/telegram.service';
+import { webChatService } from '../web-chat/web-chat.service';
 import { tenantService } from '../tenant/tenant.service';
 import { chatwootService } from './chatwoot.service';
 
@@ -82,7 +83,9 @@ export async function handleChatwootWebhook(req: Request, res: Response) {
     await conversationService.invalidateCache(conversation.tenant_id, conversation.platform, conversation.platform_user_id);
 
     // Forward agent message to the correct platform
-    if (conversation.platform === 'telegram' && tenant.telegram_bot_token) {
+    if (conversation.platform === 'web') {
+      webChatService.sendMessage(tenant.id, conversation.platform_user_id, content, 'agent');
+    } else if (conversation.platform === 'telegram' && tenant.telegram_bot_token) {
       await telegramService.sendTextMessage(
         tenant.telegram_bot_token,
         conversation.platform_user_id,

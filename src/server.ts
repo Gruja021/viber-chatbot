@@ -1,3 +1,4 @@
+import http from 'http';
 import { env } from './config/env';
 import { logger } from './config/logger';
 import { app } from './app';
@@ -6,9 +7,15 @@ import { redis } from './config/redis';
 import { startAgentTimeoutListener, stopAgentTimeoutListener } from './modules/agent-timeout/agent-timeout.listener';
 import { startDataRetentionScheduler, stopDataRetentionScheduler } from './modules/data-retention/data-retention.scheduler';
 import { startCreditResetScheduler, stopCreditResetScheduler } from './modules/ai-credits/ai-credits.scheduler';
+import { initializeSocketIO } from './modules/web-chat/web-socket.service';
 
 async function start() {
-  const server = app.listen(env.PORT, () => {
+  const httpServer = http.createServer(app);
+
+  // Initialize Socket.io for web chat
+  initializeSocketIO(httpServer);
+
+  httpServer.listen(env.PORT, () => {
     logger.info({ port: env.PORT, env: env.NODE_ENV }, 'Server started');
   });
 
@@ -23,7 +30,7 @@ async function start() {
 
   const shutdown = async (signal: string) => {
     logger.info({ signal }, 'Shutting down gracefully');
-    server.close(async () => {
+    httpServer.close(async () => {
       stopAgentTimeoutListener();
       stopDataRetentionScheduler();
       stopCreditResetScheduler();

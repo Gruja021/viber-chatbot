@@ -3,6 +3,7 @@ import { conversationService } from '../../conversation/conversation.service';
 import { agentTimeoutService } from '../../agent-timeout/agent-timeout.service';
 import { viberService } from '../../webhook/viber.service';
 import { telegramService } from '../../webhook/telegram.service';
+import { webChatService } from '../../web-chat/web-chat.service';
 import { tenantService } from '../../tenant/tenant.service';
 import { chatwootService } from '../chatwoot.service';
 
@@ -10,6 +11,7 @@ jest.mock('../../conversation/conversation.service');
 jest.mock('../../agent-timeout/agent-timeout.service');
 jest.mock('../../webhook/viber.service');
 jest.mock('../../webhook/telegram.service');
+jest.mock('../../web-chat/web-chat.service');
 jest.mock('../../tenant/tenant.service');
 jest.mock('../chatwoot.service');
 
@@ -17,6 +19,7 @@ const mockConversationService = conversationService as jest.Mocked<typeof conver
 const mockAgentTimeoutService = agentTimeoutService as jest.Mocked<typeof agentTimeoutService>;
 const mockViberService = viberService as jest.Mocked<typeof viberService>;
 const mockTelegramService = telegramService as jest.Mocked<typeof telegramService>;
+const mockWebChatService = webChatService as jest.Mocked<typeof webChatService>;
 const mockTenantService = tenantService as jest.Mocked<typeof tenantService>;
 const mockChatwootService = chatwootService as jest.Mocked<typeof chatwootService>;
 
@@ -194,6 +197,60 @@ describe('chatwoot.webhook.controller', () => {
     expect(mockViberService.sendTextMessage).not.toHaveBeenCalled();
     expect(mockConversationService.addMessage).toHaveBeenCalledWith(
       'conv-2', 'assistant', 'Telegram agent reply', null, { source: 'chatwoot_agent' }
+    );
+  });
+
+  it('processes agent response for Web: forwards via webChatService', async () => {
+    const conversation = {
+      id: 'conv-3',
+      tenant_id: 't-1',
+      platform: 'web' as const,
+      platform_user_id: 'session-abc',
+      platform_user_name: 'Web User abc',
+      chatwoot_conversation_id: 77,
+      is_handover: false,
+      handover_until: null,
+      pending_agent_response: true,
+      agent_routed_at: new Date(),
+      conversation_status: 'pending_human',
+      created_at: new Date(),
+      updated_at: new Date(),
+    };
+
+    const tenant = {
+      id: 't-1',
+      slug: 'test',
+      firm_name: 'Test Firm',
+      viber_auth_token: null,
+      telegram_bot_token: null,
+    };
+
+    mockTenantService.getByChatwootAccountId.mockResolvedValue(tenant as any);
+    mockConversationService.findByChatwootConversationId.mockResolvedValue(conversation as any);
+    mockAgentTimeoutService.cancelTimeout.mockResolvedValue(undefined);
+    mockConversationService.clearPendingAgent.mockResolvedValue(undefined);
+    mockConversationService.setStatus.mockResolvedValue(undefined);
+    mockConversationService.invalidateCache.mockResolvedValue(undefined);
+    mockWebChatService.sendMessage.mockReturnValue(true);
+    mockConversationService.addMessage.mockResolvedValue({} as any);
+
+    const res = makeRes();
+    await handleChatwootWebhook(makeReq({
+      event: 'message_created',
+      message_type: 'outgoing',
+      sender: { type: 'user', name: 'Agent' },
+      account: { id: 1 },
+      conversation: { id: 77 },
+      content: 'Web agent reply',
+    }), res);
+
+    expect(mockWebChatService.sendMessage).toHaveBeenCalledWith(
+      't-1', 'session-abc', 'Web agent reply', 'agent'
+    );
+    expect(mockViberService.sendTextMessage).not.toHaveBeenCalled();
+    expect(mockTelegramService.sendTextMessage).not.toHaveBeenCalled();
+    expect(mockConversationService.addMessage).toHaveBeenCalledWith(
+      'conv-3', 'assistant', 'Web agent reply', null, { source: 'chatwoot_agent' }
     );
   });
 

@@ -750,4 +750,60 @@ describe('TenantDetailComponent', () => {
     expect(compiled.textContent).toContain('Data Sources');
     expect(compiled.textContent).toContain('Manage Connectors');
   });
+
+  // ---- Web Chat Widget ----
+  it('should show Web Chat Widget section with embed code', () => {
+    setup();
+    fixture.detectChanges();
+    httpTesting.expectOne('/api/tenants/tenant-1').flush(makeTenant());
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Web Chat Widget');
+    expect(compiled.textContent).toContain('widget.js');
+    expect(compiled.textContent).toContain('data-tenant="test-company"');
+  });
+
+  it('should generate embed code without color when widget_color is null', () => {
+    setup();
+    fixture.detectChanges();
+    httpTesting.expectOne('/api/tenants/tenant-1').flush(makeTenant({ widget_color: null }));
+
+    const code = component.getEmbedCode();
+    expect(code).toContain('data-tenant="test-company"');
+    expect(code).not.toContain('data-color');
+  });
+
+  it('should generate embed code with color when widget_color is set', () => {
+    setup();
+    fixture.detectChanges();
+    httpTesting.expectOne('/api/tenants/tenant-1').flush(makeTenant({ widget_color: '#FF6B35' }));
+
+    const code = component.getEmbedCode();
+    expect(code).toContain('data-tenant="test-company"');
+    expect(code).toContain('data-color="#FF6B35"');
+  });
+
+  it('should copy embed code to clipboard', async () => {
+    setup();
+    fixture.detectChanges();
+    httpTesting.expectOne('/api/tenants/tenant-1').flush(makeTenant());
+
+    spyOn(navigator.clipboard, 'writeText').and.returnValue(Promise.resolve());
+    component.copyEmbedCode();
+
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+      jasmine.stringContaining('data-tenant="test-company"')
+    );
+  });
+
+  it('should show color preview when widget_color is set', () => {
+    setup();
+    fixture.detectChanges();
+    httpTesting.expectOne('/api/tenants/tenant-1').flush(makeTenant({ widget_color: '#7C3AED' }));
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('#7C3AED');
+  });
 });

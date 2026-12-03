@@ -789,6 +789,112 @@ describe('tenant.routes integration', () => {
     });
   });
 
+  describe('widget_color validation', () => {
+    it('accepts valid hex color', async () => {
+      mockService.update.mockResolvedValue({ ...mockPublicTenant, widget_color: '#FF6B35' } as any);
+
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ widget_color: '#FF6B35' });
+
+      expect(res.status).toBe(200);
+    });
+
+    it('accepts null widget_color', async () => {
+      mockService.update.mockResolvedValue({ ...mockPublicTenant, widget_color: null } as any);
+
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ widget_color: null });
+
+      expect(res.status).toBe(200);
+    });
+
+    it('rejects invalid hex color', async () => {
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ widget_color: 'red' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('widget_color');
+    });
+
+    it('rejects short hex color', async () => {
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ widget_color: '#FFF' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('widget_color');
+    });
+
+    it('rejects hex color without hash', async () => {
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ widget_color: 'FF6B35' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('widget_color');
+    });
+
+    it('rejects hex color with invalid characters', async () => {
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ widget_color: '#GGGGGG' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('widget_color');
+    });
+
+    it('rejects hex color that is too long', async () => {
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ widget_color: '#FF6B35AA' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('widget_color');
+    });
+
+    it('accepts lowercase hex color', async () => {
+      mockService.update.mockResolvedValue({ ...mockPublicTenant, widget_color: '#ff6b35' } as any);
+
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ widget_color: '#ff6b35' });
+
+      expect(res.status).toBe(200);
+    });
+
+    it('accepts mixed-case hex color', async () => {
+      mockService.update.mockResolvedValue({ ...mockPublicTenant, widget_color: '#fF6B35' } as any);
+
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ widget_color: '#fF6B35' });
+
+      expect(res.status).toBe(200);
+    });
+
+    it('rejects non-string widget_color', async () => {
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ widget_color: 123456 });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('widget_color');
+    });
+  });
+
   describe('POST /api/tenants with auto_setup_chatwoot', () => {
     it('passes auto_setup_chatwoot to service create', async () => {
       mockService.create.mockResolvedValue(mockPublicTenant as any);

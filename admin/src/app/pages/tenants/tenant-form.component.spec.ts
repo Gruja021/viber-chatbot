@@ -710,6 +710,85 @@ describe('TenantFormComponent', () => {
     });
   });
 
+  // ---- Web Chat Widget ----
+  describe('Web Chat Widget', () => {
+    it('should show Web Chat Widget section in form', () => {
+      setup(null);
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.textContent).toContain('Web Chat Widget');
+    });
+
+    it('should have widget_color form control', () => {
+      setup(null);
+      fixture.detectChanges();
+
+      expect(component.form.get('widget_color')).toBeTruthy();
+    });
+
+    it('should validate hex color format', () => {
+      setup(null);
+      fixture.detectChanges();
+
+      component.form.get('widget_color')?.setValue('invalid');
+      expect(component.form.get('widget_color')?.hasError('pattern')).toBeTrue();
+
+      component.form.get('widget_color')?.setValue('#FF6B35');
+      expect(component.form.get('widget_color')?.valid).toBeTrue();
+    });
+
+    it('should accept empty widget_color', () => {
+      setup(null);
+      fixture.detectChanges();
+
+      component.form.get('widget_color')?.setValue('');
+      expect(component.form.get('widget_color')?.valid).toBeTrue();
+    });
+
+    it('should include widget_color in create payload', () => {
+      setup(null);
+      fixture.detectChanges();
+
+      component.form.patchValue({
+        slug: 'widget-co',
+        firm_name: 'Widget Co',
+        widget_color: '#7C3AED',
+      });
+      component.onSubmit();
+
+      const req = httpTesting.expectOne('/api/tenants');
+      expect(req.request.body.widget_color).toBe('#7C3AED');
+      req.flush(makeTenant({ id: 'new-id', slug: 'widget-co' }));
+    });
+
+    it('should send null for empty widget_color', () => {
+      setup(null);
+      fixture.detectChanges();
+
+      component.form.patchValue({
+        slug: 'no-color',
+        firm_name: 'No Color Co',
+        widget_color: '',
+      });
+      component.onSubmit();
+
+      const req = httpTesting.expectOne('/api/tenants');
+      expect(req.request.body.widget_color).toBeNull();
+      req.flush(makeTenant({ id: 'new-id', slug: 'no-color' }));
+    });
+
+    it('should load widget_color in edit mode', () => {
+      setup('tenant-1');
+      fixture.detectChanges();
+      httpTesting.expectOne('/api/tenants/tenant-1').flush(
+        makeTenant({ widget_color: '#FF6B35' })
+      );
+
+      expect(component.form.get('widget_color')?.value).toBe('#FF6B35');
+    });
+  });
+
   // ---- Data Sources card ----
   describe('Data Sources card', () => {
     it('should show "added after creation" hint in create mode', () => {

@@ -109,6 +109,13 @@ function validateTenantInput(body: Record<string, unknown>, isCreate: boolean): 
     }
   }
 
+  // Widget color
+  if (body.widget_color !== undefined && body.widget_color !== null) {
+    if (typeof body.widget_color !== 'string' || !/^#[0-9A-Fa-f]{6}$/.test(body.widget_color)) {
+      return 'widget_color must be a valid hex color (e.g., #FF6B35) or null';
+    }
+  }
+
   // Timezone (basic IANA-like validation)
   if (body.timezone !== undefined) {
     if (typeof body.timezone !== 'string' || !/^[A-Za-z_]+\/[A-Za-z_]+/.test(body.timezone as string)) {

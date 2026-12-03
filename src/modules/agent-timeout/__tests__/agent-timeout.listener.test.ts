@@ -3,6 +3,7 @@ import { conversationService } from '../../conversation/conversation.service';
 import { aiService } from '../../ai/ai.service';
 import { viberService } from '../../webhook/viber.service';
 import { telegramService } from '../../webhook/telegram.service';
+import { webChatService } from '../../web-chat/web-chat.service';
 import { chatwootService } from '../../chatwoot/chatwoot.service';
 import { tenantService } from '../../tenant/tenant.service';
 import { aiCreditsService } from '../../ai-credits/ai-credits.service';
@@ -12,6 +13,7 @@ jest.mock('../../conversation/conversation.service');
 jest.mock('../../ai/ai.service');
 jest.mock('../../webhook/viber.service');
 jest.mock('../../webhook/telegram.service');
+jest.mock('../../web-chat/web-chat.service');
 jest.mock('../../chatwoot/chatwoot.service');
 jest.mock('../../tenant/tenant.service');
 jest.mock('../../ai-credits/ai-credits.service');
@@ -36,6 +38,7 @@ const mockConversationService = conversationService as jest.Mocked<typeof conver
 const mockAiService = aiService as jest.Mocked<typeof aiService>;
 const mockViberService = viberService as jest.Mocked<typeof viberService>;
 const mockTelegramService = telegramService as jest.Mocked<typeof telegramService>;
+const mockWebChatService = webChatService as jest.Mocked<typeof webChatService>;
 const mockChatwootService = chatwootService as jest.Mocked<typeof chatwootService>;
 const mockTenantService = tenantService as jest.Mocked<typeof tenantService>;
 const mockAiCredits = aiCreditsService as jest.Mocked<typeof aiCreditsService>;
@@ -228,6 +231,32 @@ describe('agent-timeout.listener', () => {
         'tg-token', '789', 'TG AI fallback'
       );
       expect(mockViberService.sendTextMessage).not.toHaveBeenCalled();
+    });
+
+    it('full AI fallback flow for Web: sends via webChatService', async () => {
+      const webTimeoutData = {
+        ...timeoutData,
+        platform: 'web' as const,
+        platformUserId: 'session-xyz',
+      };
+
+      mockAgentTimeout.getTimeoutData.mockResolvedValue(webTimeoutData);
+      mockConversationService.clearPendingAgent.mockResolvedValue(undefined);
+      mockConversationService.setStatus.mockResolvedValue(undefined);
+      mockConversationService.invalidateCache.mockResolvedValue(undefined);
+      mockTenantService.getById.mockResolvedValue(tenant as any);
+      mockConversationService.getRecentMessages.mockResolvedValue([]);
+      mockAiService.generateResponse.mockResolvedValue({ text: 'Web AI fallback', shouldEscalate: false, usedDatabaseSearch: false, tokenUsage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 } });
+      mockWebChatService.sendMessage.mockReturnValue(true);
+      mockConversationService.addMessage.mockResolvedValue({} as any);
+
+      await messageHandler('__keyevent@0__:expired', 'agent_timeout:conv-1');
+
+      expect(mockWebChatService.sendMessage).toHaveBeenCalledWith(
+        tenant.id, 'session-xyz', 'Web AI fallback', 'bot'
+      );
+      expect(mockViberService.sendTextMessage).not.toHaveBeenCalled();
+      expect(mockTelegramService.sendTextMessage).not.toHaveBeenCalled();
     });
 
     it('sets human_active when AI escalates after timeout', async () => {

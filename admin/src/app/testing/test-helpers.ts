@@ -38,6 +38,7 @@ export function makeTenant(overrides: Partial<Tenant> = {}): Tenant {
     per_conversation_message_limit: null,
     credit_limit_message: null,
     auto_escalate_media: true,
+    widget_color: null,
     status: 'active',
     created_at: '2024-01-15T10:00:00Z',
     updated_at: '2024-06-01T12:00:00Z',

@@ -39,6 +39,7 @@ export interface Tenant {
   per_conversation_message_limit: number | null;
   credit_limit_message: string | null;
   auto_escalate_media: boolean;
+  widget_color: string | null;
   status: TenantStatus;
   created_at: Date;
   updated_at: Date;
@@ -67,6 +68,7 @@ export interface CreateTenantInput {
   bonus_credits?: number;
   credit_limit_message?: string | null;
   auto_escalate_media?: boolean;
+  widget_color?: string | null;
   auto_setup_chatwoot?: boolean;
 }
 
@@ -93,6 +95,7 @@ export interface UpdateTenantInput {
   bonus_credits?: number;
   credit_limit_message?: string | null;
   auto_escalate_media?: boolean;
+  widget_color?: string | null;
   status?: TenantStatus;
 }
 
@@ -123,6 +126,7 @@ export interface TenantPublic {
   per_conversation_message_limit: number | null;
   credit_limit_message: string | null;
   auto_escalate_media: boolean;
+  widget_color: string | null;
   status: TenantStatus;
   created_at: Date;
   updated_at: Date;
