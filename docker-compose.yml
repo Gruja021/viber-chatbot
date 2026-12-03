@@ -2,9 +2,9 @@ services:
   postgres:
     image: pgvector/pgvector:pg16
     environment:
-      POSTGRES_USER: viber_chatbot
-      POSTGRES_PASSWORD: viber_chatbot_pass
-      POSTGRES_DB: viber_chatbot
+      POSTGRES_USER: ${DB_USER:-viber_chatbot}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-viber_chatbot_pass}
+      POSTGRES_DB: ${DB_NAME:-viber_chatbot}
     ports:
       - "5433:5432"
     volumes:
@@ -38,7 +38,7 @@ services:
     environment:
       NODE_ENV: ${NODE_ENV:-development}
       PORT: 3000
-      DATABASE_URL: postgresql://viber_chatbot:viber_chatbot_pass@postgres:5432/viber_chatbot
+      DATABASE_URL: postgresql://${DB_USER:-viber_chatbot}:${DB_PASSWORD:-viber_chatbot_pass}@postgres:5432/${DB_NAME:-viber_chatbot}
       REDIS_URL: redis://redis:6379
       ADMIN_API_TOKEN: ${ADMIN_API_TOKEN:-change-me-in-production}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}
@@ -67,7 +67,7 @@ services:
       SECRET_KEY_BASE: replace_with_lengthy_secure_hex_string_at_least_64_chars_long_1234567890abcdef
       FRONTEND_URL: ${CHATWOOT_FRONTEND_URL:-http://localhost:3001}
       ACTION_CABLE_URL: ${ACTION_CABLE_URL:-ws://localhost:3001/cable}
-      DATABASE_URL: postgresql://viber_chatbot:viber_chatbot_pass@postgres:5432/chatwoot
+      DATABASE_URL: postgresql://${DB_USER:-viber_chatbot}:${DB_PASSWORD:-viber_chatbot_pass}@postgres:5432/chatwoot
       REDIS_URL: redis://redis:6379
       RAILS_LOG_TO_STDOUT: "true"
       FORCE_SSL: "false"
@@ -83,7 +83,7 @@ services:
       RAILS_ENV: production
       SECRET_KEY_BASE: replace_with_lengthy_secure_hex_string_at_least_64_chars_long_1234567890abcdef
       FRONTEND_URL: ${CHATWOOT_FRONTEND_URL:-http://localhost:3001}
-      DATABASE_URL: postgresql://viber_chatbot:viber_chatbot_pass@postgres:5432/chatwoot
+      DATABASE_URL: postgresql://${DB_USER:-viber_chatbot}:${DB_PASSWORD:-viber_chatbot_pass}@postgres:5432/chatwoot
       REDIS_URL: redis://redis:6379
     command: bundle exec sidekiq -C config/sidekiq.yml
 
