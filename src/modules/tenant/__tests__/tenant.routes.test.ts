@@ -345,6 +345,168 @@ describe('tenant.routes integration', () => {
     });
   });
 
+  describe('PUT /api/tenants/:id with web_agent_timeout_seconds', () => {
+    it('returns 200 when updating web_agent_timeout_seconds', async () => {
+      mockService.update.mockResolvedValue({ ...mockPublicTenant, web_agent_timeout_seconds: 60 } as any);
+
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ web_agent_timeout_seconds: 60 });
+
+      expect(res.status).toBe(200);
+      expect(res.body.web_agent_timeout_seconds).toBe(60);
+    });
+
+    it('returns 400 for invalid web_agent_timeout_seconds', async () => {
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ web_agent_timeout_seconds: -1 });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('web_agent_timeout_seconds');
+    });
+
+    it('returns 400 for web_agent_timeout_seconds above 86400', async () => {
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ web_agent_timeout_seconds: 86401 });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('web_agent_timeout_seconds');
+    });
+
+    it('returns 400 for non-numeric web_agent_timeout_seconds', async () => {
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ web_agent_timeout_seconds: 'abc' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('web_agent_timeout_seconds');
+    });
+
+    it('accepts boundary value 0', async () => {
+      mockService.update.mockResolvedValue({ ...mockPublicTenant, web_agent_timeout_seconds: 0 } as any);
+
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ web_agent_timeout_seconds: 0 });
+
+      expect(res.status).toBe(200);
+    });
+
+    it('accepts boundary value 86400', async () => {
+      mockService.update.mockResolvedValue({ ...mockPublicTenant, web_agent_timeout_seconds: 86400 } as any);
+
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ web_agent_timeout_seconds: 86400 });
+
+      expect(res.status).toBe(200);
+    });
+  });
+
+  describe('PUT /api/tenants/:id with web_escalation_message', () => {
+    it('returns 200 when updating web_escalation_message', async () => {
+      mockService.update.mockResolvedValue({ ...mockPublicTenant, web_escalation_message: 'Custom msg' } as any);
+
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ web_escalation_message: 'Custom msg' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.web_escalation_message).toBe('Custom msg');
+    });
+
+    it('returns 400 for web_escalation_message over 500 chars', async () => {
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ web_escalation_message: 'x'.repeat(501) });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('web_escalation_message');
+    });
+
+    it('accepts null web_escalation_message', async () => {
+      mockService.update.mockResolvedValue({ ...mockPublicTenant, web_escalation_message: null } as any);
+
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ web_escalation_message: null });
+
+      expect(res.status).toBe(200);
+    });
+
+    it('accepts web_escalation_message at exactly 500 chars', async () => {
+      const msg500 = 'a'.repeat(500);
+      mockService.update.mockResolvedValue({ ...mockPublicTenant, web_escalation_message: msg500 } as any);
+
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ web_escalation_message: msg500 });
+
+      expect(res.status).toBe(200);
+    });
+
+    it('returns 400 for non-string web_escalation_message', async () => {
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ web_escalation_message: 12345 });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('web_escalation_message');
+    });
+  });
+
+  describe('POST /api/tenants with web settings', () => {
+    it('accepts web_agent_timeout_seconds and web_escalation_message on create', async () => {
+      mockService.create.mockResolvedValue({
+        ...mockPublicTenant,
+        id: 'new-uuid',
+        web_agent_timeout_seconds: 45,
+        web_escalation_message: 'Leave email',
+      } as any);
+
+      const res = await request(app)
+        .post('/api/tenants')
+        .set('Authorization', AUTH_HEADER)
+        .send({
+          slug: 'web-tenant',
+          firm_name: 'Web Firm',
+          web_agent_timeout_seconds: 45,
+          web_escalation_message: 'Leave email',
+        });
+
+      expect(res.status).toBe(201);
+      expect(res.body.web_agent_timeout_seconds).toBe(45);
+      expect(res.body.web_escalation_message).toBe('Leave email');
+    });
+
+    it('rejects invalid web_agent_timeout_seconds on create', async () => {
+      const res = await request(app)
+        .post('/api/tenants')
+        .set('Authorization', AUTH_HEADER)
+        .send({
+          slug: 'bad-tenant',
+          firm_name: 'Bad Firm',
+          web_agent_timeout_seconds: -5,
+        });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('web_agent_timeout_seconds');
+    });
+  });
+
   describe('GET /api/tenants/:id/agents', () => {
     it('returns 401 without auth token', async () => {
       const res = await request(app).get('/api/tenants/uuid-1/agents');

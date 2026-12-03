@@ -806,4 +806,40 @@ describe('TenantDetailComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('#7C3AED');
   });
+
+  it('should show web chat timeout in detail view', () => {
+    setup();
+    fixture.detectChanges();
+    httpTesting.expectOne('/api/tenants/tenant-1').flush(makeTenant({ web_agent_timeout_seconds: 0 }));
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Web Chat Timeout');
+    expect(compiled.textContent).toContain('AI-First');
+  });
+
+  it('should show web escalation message when set', () => {
+    setup();
+    fixture.detectChanges();
+    httpTesting.expectOne('/api/tenants/tenant-1').flush(
+      makeTenant({ web_escalation_message: 'Leave your contact info' })
+    );
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Web Escalation Message');
+    expect(compiled.textContent).toContain('Leave your contact info');
+  });
+
+  it('should not show web escalation message when null', () => {
+    setup();
+    fixture.detectChanges();
+    httpTesting.expectOne('/api/tenants/tenant-1').flush(
+      makeTenant({ web_escalation_message: null })
+    );
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).not.toContain('Web Escalation Message');
+  });
 });

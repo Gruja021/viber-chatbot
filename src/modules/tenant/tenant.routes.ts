@@ -109,6 +109,20 @@ function validateTenantInput(body: Record<string, unknown>, isCreate: boolean): 
     }
   }
 
+  // Web agent timeout
+  if (body.web_agent_timeout_seconds !== undefined) {
+    const val = Number(body.web_agent_timeout_seconds);
+    if (isNaN(val) || val < 0 || val > 86400) {
+      return 'web_agent_timeout_seconds must be between 0 and 86400';
+    }
+  }
+  // Web escalation message
+  if (body.web_escalation_message !== undefined && body.web_escalation_message !== null) {
+    if (typeof body.web_escalation_message !== 'string' || body.web_escalation_message.length > 500) {
+      return 'web_escalation_message must be a string with max 500 characters';
+    }
+  }
+
   // Widget color
   if (body.widget_color !== undefined && body.widget_color !== null) {
     if (typeof body.widget_color !== 'string' || !/^#[0-9A-Fa-f]{6}$/.test(body.widget_color)) {

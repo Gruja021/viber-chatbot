@@ -789,6 +789,96 @@ describe('TenantFormComponent', () => {
     });
   });
 
+  // ---- Web Chat Settings ----
+  describe('Web Chat Settings', () => {
+    it('should have web_agent_timeout_seconds form control with default 0', () => {
+      setup(null);
+      fixture.detectChanges();
+
+      const ctrl = component.form.get('web_agent_timeout_seconds');
+      expect(ctrl).toBeTruthy();
+      expect(ctrl?.value).toBe(0);
+    });
+
+    it('should have web_escalation_message form control', () => {
+      setup(null);
+      fixture.detectChanges();
+
+      expect(component.form.get('web_escalation_message')).toBeTruthy();
+    });
+
+    it('should validate web_agent_timeout_seconds range', () => {
+      setup(null);
+      fixture.detectChanges();
+
+      const ctrl = component.form.get('web_agent_timeout_seconds');
+      ctrl?.setValue(-1);
+      expect(ctrl?.hasError('min')).toBeTrue();
+
+      ctrl?.setValue(86401);
+      expect(ctrl?.hasError('max')).toBeTrue();
+
+      ctrl?.setValue(60);
+      expect(ctrl?.valid).toBeTrue();
+    });
+
+    it('should include web settings in create payload', () => {
+      setup(null);
+      fixture.detectChanges();
+
+      component.form.patchValue({
+        slug: 'web-co',
+        firm_name: 'Web Co',
+        web_agent_timeout_seconds: 30,
+        web_escalation_message: 'Leave your phone number',
+      });
+      component.onSubmit();
+
+      const req = httpTesting.expectOne('/api/tenants');
+      expect(req.request.body.web_agent_timeout_seconds).toBe(30);
+      expect(req.request.body.web_escalation_message).toBe('Leave your phone number');
+      req.flush(makeTenant({ id: 'new-id', slug: 'web-co' }));
+    });
+
+    it('should send null for empty web_escalation_message', () => {
+      setup(null);
+      fixture.detectChanges();
+
+      component.form.patchValue({
+        slug: 'web-co',
+        firm_name: 'Web Co',
+        web_escalation_message: '',
+      });
+      component.onSubmit();
+
+      const req = httpTesting.expectOne('/api/tenants');
+      expect(req.request.body.web_escalation_message).toBeNull();
+      req.flush(makeTenant({ id: 'new-id', slug: 'web-co' }));
+    });
+
+    it('should load web settings in edit mode', () => {
+      setup('tenant-1');
+      fixture.detectChanges();
+      httpTesting.expectOne('/api/tenants/tenant-1').flush(
+        makeTenant({ web_agent_timeout_seconds: 45, web_escalation_message: 'Custom msg' })
+      );
+
+      expect(component.form.get('web_agent_timeout_seconds')?.value).toBe(45);
+      expect(component.form.get('web_escalation_message')?.value).toBe('Custom msg');
+    });
+
+    it('should return correct web mode hint', () => {
+      setup(null);
+      fixture.detectChanges();
+
+      component.form.get('web_agent_timeout_seconds')?.setValue(0);
+      expect(component.getWebModeHint()).toContain('AI responds immediately');
+
+      component.form.get('web_agent_timeout_seconds')?.setValue(30);
+      expect(component.getWebModeHint()).toContain('30 seconds');
+    });
+  });
+
   // ---- Data Sources card ----
   describe('Data Sources card', () => {
     it('should show "added after creation" hint in create mode', () => {

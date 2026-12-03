@@ -69,11 +69,10 @@ export async function handleIncomingMessage(
       });
     }
 
-    await messenger.sendTextMessage(
-      tenant,
-      sender.userId,
-      'Vaš zahtev je prosleđen našem timu. Agent će vam se javiti u najkraćem roku.'
-    );
+    const escalationMsg = sender.platform === 'web' && tenant.web_escalation_message
+      ? tenant.web_escalation_message
+      : 'Vaš zahtev je prosleđen našem timu. Agent će vam se javiti u najkraćem roku.';
+    await messenger.sendTextMessage(tenant, sender.userId, escalationMsg);
 
     return;
   }
@@ -104,14 +103,17 @@ export async function handleIncomingMessage(
       });
     }
 
-    // Restart agent timeout
+    // Restart agent timeout (use platform-specific timeout for web)
+    const pendingTimeout = sender.platform === 'web'
+      ? tenant.web_agent_timeout_seconds
+      : tenant.agent_timeout_seconds;
     await agentTimeoutService.startTimeout({
       conversationId: conversation.id,
       tenantId: tenant.id,
       platform: sender.platform,
       platformUserId: sender.userId,
       userMessage: text,
-    }, tenant.agent_timeout_seconds);
+    }, pendingTimeout);
 
     return;
   }
@@ -122,13 +124,17 @@ export async function handleIncomingMessage(
     return;
   }
 
-  // 6. WITHIN WORKING HOURS — check mode
-  if (tenant.agent_timeout_seconds === 0) {
+  // 6. WITHIN WORKING HOURS — check mode (use platform-specific timeout for web)
+  const effectiveTimeout = sender.platform === 'web'
+    ? tenant.web_agent_timeout_seconds
+    : tenant.agent_timeout_seconds;
+
+  if (effectiveTimeout === 0) {
     // AI-First Mode
     await handleAIFirstMode(tenant, conversation, sender, text, messenger);
   } else {
     // Human-First Mode
-    await handleHumanFirstMode(tenant, conversation, sender, text, messenger);
+    await handleHumanFirstMode(tenant, conversation, sender, text, messenger, effectiveTimeout);
   }
 }
 
@@ -279,8 +285,10 @@ async function handleHumanFirstMode(
   conversation: any,
   sender: PlatformSender,
   text: string,
-  messenger: PlatformMessenger
+  messenger: PlatformMessenger,
+  effectiveTimeout?: number
 ): Promise<void> {
+  const timeoutSeconds = effectiveTimeout ?? tenant.agent_timeout_seconds;
   // If no Chatwoot configured, fallback to AI
   if (!tenant.chatwoot_api_token) {
     await handleAIFirstMode(tenant, conversation, sender, text, messenger);
@@ -313,7 +321,7 @@ async function handleHumanFirstMode(
       platform: sender.platform,
       platformUserId: sender.userId,
       userMessage: text,
-    }, tenant.agent_timeout_seconds);
+    }, timeoutSeconds);
 
     return;
   }

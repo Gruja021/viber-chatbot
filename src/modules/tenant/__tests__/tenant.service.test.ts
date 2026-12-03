@@ -40,6 +40,8 @@ const makeTenant = (overrides: Partial<Tenant> = {}): Tenant => ({
   credit_limit_message: null,
   auto_escalate_media: true,
   widget_color: null,
+  web_agent_timeout_seconds: 0,
+  web_escalation_message: null,
   status: 'active',
   created_at: '2024-01-01T00:00:00.000Z' as unknown as Date,
   updated_at: '2024-01-01T00:00:00.000Z' as unknown as Date,

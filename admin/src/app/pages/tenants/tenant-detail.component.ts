@@ -308,6 +308,18 @@ import { Tenant, TenantHealthResponse, CreditUsageSummary } from '../../core/mod
                 <code>{{ tenant()!.widget_color }}</code>
               </div>
             }
+            <mat-list style="margin-top: 8px;">
+              <mat-list-item>
+                <span matListItemTitle>Web Chat Timeout</span>
+                <span matListItemLine>{{ tenant()!.web_agent_timeout_seconds }}s ({{ tenant()!.web_agent_timeout_seconds === 0 ? 'AI-First' : 'Human-First' }})</span>
+              </mat-list-item>
+              @if (tenant()!.web_escalation_message) {
+                <mat-list-item>
+                  <span matListItemTitle>Web Escalation Message</span>
+                  <span matListItemLine>{{ tenant()!.web_escalation_message }}</span>
+                </mat-list-item>
+              }
+            </mat-list>
           </mat-card-content>
         </mat-card>
 

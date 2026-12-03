@@ -39,6 +39,8 @@ const makeTenant = (overrides: any = {}) => ({
   handover_keywords: ['agent', 'operater', 'covek'],
   agent_timeout_seconds: 0,
   session_timeout_hours: 24,
+  web_agent_timeout_seconds: 0,
+  web_escalation_message: null,
   ...overrides,
 });
 
@@ -707,6 +709,298 @@ describe('message-handler', () => {
       );
 
       expect(mockAiCredits.checkCredits).toHaveBeenCalledWith('t-1', 'conv-42', 'text_response');
+    });
+
+    it('web platform uses web_agent_timeout_seconds for mode selection', async () => {
+      // Tenant has global agent_timeout=180 (Human-First) but web_agent_timeout=0 (AI-First for web)
+      const conv = { id: 'conv-1', conversation_status: 'ai_active', chatwoot_conversation_id: 42 };
+      mockConversationService.getOrCreate.mockResolvedValue(conv as any);
+      mockConversationService.addMessage.mockResolvedValue({} as any);
+      mockConversationService.getRecentMessages.mockResolvedValue([]);
+      mockChatwootService.sendMessage.mockResolvedValue(undefined);
+      mockAiService.generateResponse.mockResolvedValue({ text: 'Web AI reply', shouldEscalate: false, usedDatabaseSearch: false, tokenUsage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 } });
+      mockBusinessHours.isWithinWorkingHours.mockReturnValue(true);
+
+      await handleIncomingMessage(
+        makeTenant({ agent_timeout_seconds: 180, web_agent_timeout_seconds: 0 }),
+        makeSender({ platform: 'web' }),
+        'Hello',
+        '100',
+        mockMessenger
+      );
+
+      // Web should use AI-First mode (web_agent_timeout_seconds=0), not Human-First
+      expect(mockAiService.generateResponse).toHaveBeenCalled();
+      expect(mockMessenger.sendTextMessage).toHaveBeenCalledWith(expect.anything(), 'user-1', 'Web AI reply');
+      expect(mockAgentTimeout.startTimeout).not.toHaveBeenCalled();
+    });
+
+    it('web platform uses web_agent_timeout_seconds for Human-First mode', async () => {
+      const conv = { id: 'conv-1', conversation_status: 'closed', chatwoot_conversation_id: 42 };
+      mockConversationService.getOrCreate.mockResolvedValue(conv as any);
+      mockConversationService.addMessage.mockResolvedValue({} as any);
+      mockConversationService.setStatus.mockResolvedValue(undefined);
+      mockConversationService.setPendingAgent.mockResolvedValue(undefined);
+      mockChatwootService.sendMessage.mockResolvedValue(undefined);
+      mockAgentTimeout.startTimeout.mockResolvedValue(undefined);
+      mockBusinessHours.isWithinWorkingHours.mockReturnValue(true);
+
+      await handleIncomingMessage(
+        makeTenant({ agent_timeout_seconds: 0, web_agent_timeout_seconds: 60 }),
+        makeSender({ platform: 'web' }),
+        'Hello',
+        '100',
+        mockMessenger
+      );
+
+      // Web should use Human-First mode (web_agent_timeout_seconds=60), even though global is 0
+      expect(mockAgentTimeout.startTimeout).toHaveBeenCalledWith(
+        expect.objectContaining({ conversationId: 'conv-1' }),
+        60
+      );
+      expect(mockAiService.generateResponse).not.toHaveBeenCalled();
+    });
+
+    it('viber platform still uses global agent_timeout_seconds', async () => {
+      const conv = { id: 'conv-1', conversation_status: 'closed', chatwoot_conversation_id: 42 };
+      mockConversationService.getOrCreate.mockResolvedValue(conv as any);
+      mockConversationService.addMessage.mockResolvedValue({} as any);
+      mockConversationService.setStatus.mockResolvedValue(undefined);
+      mockConversationService.setPendingAgent.mockResolvedValue(undefined);
+      mockChatwootService.sendMessage.mockResolvedValue(undefined);
+      mockAgentTimeout.startTimeout.mockResolvedValue(undefined);
+      mockBusinessHours.isWithinWorkingHours.mockReturnValue(true);
+
+      await handleIncomingMessage(
+        makeTenant({ agent_timeout_seconds: 180, web_agent_timeout_seconds: 0 }),
+        makeSender({ platform: 'viber' }),
+        'Hello',
+        '100',
+        mockMessenger
+      );
+
+      // Viber should use global agent_timeout_seconds=180 (Human-First)
+      expect(mockAgentTimeout.startTimeout).toHaveBeenCalledWith(
+        expect.objectContaining({ conversationId: 'conv-1' }),
+        180
+      );
+      expect(mockAiService.generateResponse).not.toHaveBeenCalled();
+    });
+
+    it('web handover keyword uses web_escalation_message', async () => {
+      const conv = { id: 'conv-1', conversation_status: 'ai_active', chatwoot_conversation_id: null };
+      mockConversationService.getOrCreate.mockResolvedValue(conv as any);
+      mockConversationService.addMessage.mockResolvedValue({} as any);
+      mockConversationService.setStatus.mockResolvedValue(undefined);
+      mockConversationService.setHandover.mockResolvedValue(undefined);
+      mockChatwootService.findOrCreateConversation.mockResolvedValue(42);
+      mockChatwootService.addInternalNote.mockResolvedValue(undefined);
+      mockBusinessHours.matchesHandoverKeyword.mockReturnValue(true);
+
+      await handleIncomingMessage(
+        makeTenant({ web_escalation_message: 'Ostavite email ili telefon.' }),
+        makeSender({ platform: 'web' }),
+        'hocu operatera',
+        '100',
+        mockMessenger
+      );
+
+      expect(mockMessenger.sendTextMessage).toHaveBeenCalledWith(
+        expect.anything(),
+        'user-1',
+        'Ostavite email ili telefon.'
+      );
+    });
+
+    it('viber handover keyword uses default message even with web_escalation_message set', async () => {
+      const conv = { id: 'conv-1', conversation_status: 'ai_active', chatwoot_conversation_id: null };
+      mockConversationService.getOrCreate.mockResolvedValue(conv as any);
+      mockConversationService.addMessage.mockResolvedValue({} as any);
+      mockConversationService.setStatus.mockResolvedValue(undefined);
+      mockConversationService.setHandover.mockResolvedValue(undefined);
+      mockChatwootService.findOrCreateConversation.mockResolvedValue(42);
+      mockChatwootService.addInternalNote.mockResolvedValue(undefined);
+      mockBusinessHours.matchesHandoverKeyword.mockReturnValue(true);
+
+      await handleIncomingMessage(
+        makeTenant({ web_escalation_message: 'Ostavite email ili telefon.' }),
+        makeSender({ platform: 'viber' }),
+        'hocu operatera',
+        '100',
+        mockMessenger
+      );
+
+      expect(mockMessenger.sendTextMessage).toHaveBeenCalledWith(
+        expect.anything(),
+        'user-1',
+        expect.stringContaining('prosleđen')
+      );
+    });
+
+    it('web handover keyword uses default message when web_escalation_message is null', async () => {
+      const conv = { id: 'conv-1', conversation_status: 'ai_active', chatwoot_conversation_id: null };
+      mockConversationService.getOrCreate.mockResolvedValue(conv as any);
+      mockConversationService.addMessage.mockResolvedValue({} as any);
+      mockConversationService.setStatus.mockResolvedValue(undefined);
+      mockConversationService.setHandover.mockResolvedValue(undefined);
+      mockChatwootService.findOrCreateConversation.mockResolvedValue(42);
+      mockChatwootService.addInternalNote.mockResolvedValue(undefined);
+      mockBusinessHours.matchesHandoverKeyword.mockReturnValue(true);
+
+      await handleIncomingMessage(
+        makeTenant({ web_escalation_message: null }),
+        makeSender({ platform: 'web' }),
+        'hocu operatera',
+        '100',
+        mockMessenger
+      );
+
+      expect(mockMessenger.sendTextMessage).toHaveBeenCalledWith(
+        expect.anything(),
+        'user-1',
+        expect.stringContaining('prosleđen')
+      );
+    });
+
+    it('web handover keyword uses default message when web_escalation_message is empty string', async () => {
+      const conv = { id: 'conv-1', conversation_status: 'ai_active', chatwoot_conversation_id: null };
+      mockConversationService.getOrCreate.mockResolvedValue(conv as any);
+      mockConversationService.addMessage.mockResolvedValue({} as any);
+      mockConversationService.setStatus.mockResolvedValue(undefined);
+      mockConversationService.setHandover.mockResolvedValue(undefined);
+      mockChatwootService.findOrCreateConversation.mockResolvedValue(42);
+      mockChatwootService.addInternalNote.mockResolvedValue(undefined);
+      mockBusinessHours.matchesHandoverKeyword.mockReturnValue(true);
+
+      await handleIncomingMessage(
+        makeTenant({ web_escalation_message: '' }),
+        makeSender({ platform: 'web' }),
+        'hocu operatera',
+        '100',
+        mockMessenger
+      );
+
+      // Empty string is falsy → should use default message
+      expect(mockMessenger.sendTextMessage).toHaveBeenCalledWith(
+        expect.anything(),
+        'user-1',
+        expect.stringContaining('prosleđen')
+      );
+    });
+
+    it('telegram platform uses global agent_timeout_seconds, not web', async () => {
+      const conv = { id: 'conv-1', conversation_status: 'closed', chatwoot_conversation_id: 42 };
+      mockConversationService.getOrCreate.mockResolvedValue(conv as any);
+      mockConversationService.addMessage.mockResolvedValue({} as any);
+      mockConversationService.setStatus.mockResolvedValue(undefined);
+      mockConversationService.setPendingAgent.mockResolvedValue(undefined);
+      mockChatwootService.sendMessage.mockResolvedValue(undefined);
+      mockAgentTimeout.startTimeout.mockResolvedValue(undefined);
+      mockBusinessHours.isWithinWorkingHours.mockReturnValue(true);
+
+      await handleIncomingMessage(
+        makeTenant({ agent_timeout_seconds: 120, web_agent_timeout_seconds: 0 }),
+        makeSender({ platform: 'telegram', userId: '456' }),
+        'Hello',
+        '100',
+        mockMessenger
+      );
+
+      // Telegram should use global timeout (120), not web (0)
+      expect(mockAgentTimeout.startTimeout).toHaveBeenCalledWith(
+        expect.objectContaining({ conversationId: 'conv-1', platform: 'telegram' }),
+        120
+      );
+      expect(mockAiService.generateResponse).not.toHaveBeenCalled();
+    });
+
+    it('web Human-First falls back to AI when no Chatwoot configured', async () => {
+      const conv = { id: 'conv-1', conversation_status: 'ai_active', chatwoot_conversation_id: null };
+      mockConversationService.getOrCreate.mockResolvedValue(conv as any);
+      mockConversationService.addMessage.mockResolvedValue({} as any);
+      mockConversationService.getRecentMessages.mockResolvedValue([]);
+      mockAiService.generateResponse.mockResolvedValue({ text: 'AI fallback for web', shouldEscalate: false, usedDatabaseSearch: false, tokenUsage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 } });
+      mockBusinessHours.isWithinWorkingHours.mockReturnValue(true);
+
+      await handleIncomingMessage(
+        makeTenant({ chatwoot_api_token: null, agent_timeout_seconds: 0, web_agent_timeout_seconds: 60 }),
+        makeSender({ platform: 'web' }),
+        'hello',
+        '100',
+        mockMessenger
+      );
+
+      // No Chatwoot → AI fallback even though web_agent_timeout=60
+      expect(mockAiService.generateResponse).toHaveBeenCalled();
+      expect(mockMessenger.sendTextMessage).toHaveBeenCalledWith(expect.anything(), 'user-1', 'AI fallback for web');
+      expect(mockAgentTimeout.startTimeout).not.toHaveBeenCalled();
+    });
+
+    it('web Human-First continues with AI when conversation is already ai_active', async () => {
+      const conv = { id: 'conv-1', conversation_status: 'ai_active', chatwoot_conversation_id: 42 };
+      mockConversationService.getOrCreate.mockResolvedValue(conv as any);
+      mockConversationService.addMessage.mockResolvedValue({} as any);
+      mockConversationService.getRecentMessages.mockResolvedValue([]);
+      mockChatwootService.sendMessage.mockResolvedValue(undefined);
+      mockAiService.generateResponse.mockResolvedValue({ text: 'AI continues', shouldEscalate: false, usedDatabaseSearch: false, tokenUsage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 } });
+      mockBusinessHours.isWithinWorkingHours.mockReturnValue(true);
+
+      await handleIncomingMessage(
+        makeTenant({ agent_timeout_seconds: 0, web_agent_timeout_seconds: 60 }),
+        makeSender({ platform: 'web' }),
+        'Follow up after timeout',
+        '100',
+        mockMessenger
+      );
+
+      // ai_active + web Human-First → AI should continue (not restart agent wait)
+      expect(mockAiService.generateResponse).toHaveBeenCalled();
+      expect(mockMessenger.sendTextMessage).toHaveBeenCalledWith(expect.anything(), 'user-1', 'AI continues');
+      expect(mockConversationService.setPendingAgent).not.toHaveBeenCalled();
+      expect(mockAgentTimeout.startTimeout).not.toHaveBeenCalled();
+    });
+
+    it('web off-hours uses AI regardless of web_agent_timeout_seconds', async () => {
+      const conv = { id: 'conv-1', conversation_status: 'ai_active', chatwoot_conversation_id: null };
+      mockConversationService.getOrCreate.mockResolvedValue(conv as any);
+      mockConversationService.addMessage.mockResolvedValue({} as any);
+      mockConversationService.getRecentMessages.mockResolvedValue([]);
+      mockAiService.generateResponse.mockResolvedValue({ text: 'Off-hours AI for web', shouldEscalate: false, usedDatabaseSearch: false, tokenUsage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 } });
+      // Off-hours: isWithinWorkingHours returns false (default in beforeEach)
+
+      await handleIncomingMessage(
+        makeTenant({ chatwoot_api_token: null, agent_timeout_seconds: 0, web_agent_timeout_seconds: 300 }),
+        makeSender({ platform: 'web' }),
+        'Hello after hours',
+        '100',
+        mockMessenger
+      );
+
+      // Off-hours → AI responds directly, ignoring web_agent_timeout_seconds=300
+      expect(mockAiService.generateResponse).toHaveBeenCalled();
+      expect(mockMessenger.sendTextMessage).toHaveBeenCalledWith(expect.anything(), 'user-1', 'Off-hours AI for web');
+      expect(mockAgentTimeout.startTimeout).not.toHaveBeenCalled();
+    });
+
+    it('web pending_human restarts with web_agent_timeout_seconds', async () => {
+      const conv = { id: 'conv-1', conversation_status: 'pending_human', chatwoot_conversation_id: 42 };
+      mockConversationService.getOrCreate.mockResolvedValue(conv as any);
+      mockConversationService.addMessage.mockResolvedValue({} as any);
+      mockChatwootService.sendMessage.mockResolvedValue(undefined);
+      mockAgentTimeout.startTimeout.mockResolvedValue(undefined);
+
+      await handleIncomingMessage(
+        makeTenant({ agent_timeout_seconds: 180, web_agent_timeout_seconds: 30 }),
+        makeSender({ platform: 'web' }),
+        'Follow up',
+        '100',
+        mockMessenger
+      );
+
+      expect(mockAgentTimeout.startTimeout).toHaveBeenCalledWith(
+        expect.objectContaining({ conversationId: 'conv-1' }),
+        30
+      );
     });
 
     it('uses tenant openai_model for credit logging', async () => {

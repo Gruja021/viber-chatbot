@@ -297,6 +297,28 @@ const DAYS: DayOfWeek[] = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday
                         [style.background]="form.get('widget_color')?.value"></span>
                 }
               </div>
+
+              <mat-divider style="margin: 16px 0;"></mat-divider>
+
+              <mat-form-field appearance="outline">
+                <mat-label>Web Chat Timeout (seconds)</mat-label>
+                <input matInput formControlName="web_agent_timeout_seconds" type="number">
+                @if (form.get('web_agent_timeout_seconds')?.hasError('min')) {
+                  <mat-error>Minimum 0 seconds</mat-error>
+                }
+                @if (form.get('web_agent_timeout_seconds')?.hasError('max')) {
+                  <mat-error>Maximum 86400 seconds</mat-error>
+                }
+                <mat-hint>{{ getWebModeHint() }}</mat-hint>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="full-width">
+                <mat-label>Web Escalation Message</mat-label>
+                <textarea matInput formControlName="web_escalation_message" rows="3"
+                          maxlength="500"
+                          placeholder="Ostavite nam broj telefona ili email..."></textarea>
+                <mat-hint>Custom message when web user requests an agent. Leave empty for default.</mat-hint>
+              </mat-form-field>
             </mat-card-content>
           </mat-card>
 
@@ -414,6 +436,8 @@ export class TenantFormComponent implements OnInit {
     credit_limit_message: [''],
     auto_escalate_media: [true],
     widget_color: ['', [Validators.pattern(/^#[0-9A-Fa-f]{6}$/)]],
+    web_agent_timeout_seconds: [0, [Validators.min(0), Validators.max(86400)]],
+    web_escalation_message: [''],
     timezone: ['Europe/Belgrade'],
     working_hours: this.fb.group(
       DAYS.reduce((acc, day) => {
@@ -429,6 +453,14 @@ export class TenantFormComponent implements OnInit {
       return 'AI-First Mode: AI responds immediately. Escalates to human when needed.';
     }
     return `Human-First Mode: Waits ${value} seconds for human agent, then AI responds.`;
+  }
+
+  getWebModeHint(): string {
+    const value = this.form.get('web_agent_timeout_seconds')?.value;
+    if (value === 0) {
+      return 'AI responds immediately on web (recommended). Escalates to human when needed.';
+    }
+    return `Web waits ${value} seconds for human agent, then AI responds.`;
   }
 
   ngOnInit(): void {
@@ -499,6 +531,8 @@ export class TenantFormComponent implements OnInit {
       credit_limit_message: raw.credit_limit_message || null,
       auto_escalate_media: raw.auto_escalate_media,
       widget_color: raw.widget_color || null,
+      web_agent_timeout_seconds: raw.web_agent_timeout_seconds ?? 0,
+      web_escalation_message: raw.web_escalation_message || null,
       timezone: raw.timezone || undefined,
       working_hours: Object.keys(workingHours).length ? workingHours : undefined,
       handover_keywords: this.handoverKeywords.length ? this.handoverKeywords : undefined,
@@ -565,6 +599,8 @@ export class TenantFormComponent implements OnInit {
           credit_limit_message: t.credit_limit_message || '',
           auto_escalate_media: t.auto_escalate_media ?? true,
           widget_color: t.widget_color || '',
+          web_agent_timeout_seconds: t.web_agent_timeout_seconds ?? 0,
+          web_escalation_message: t.web_escalation_message || '',
           timezone: t.timezone || 'Europe/Belgrade',
         });
 
