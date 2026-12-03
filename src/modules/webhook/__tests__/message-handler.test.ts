@@ -246,8 +246,8 @@ describe('message-handler', () => {
   });
 
   describe('handleIncomingMessage — Human-First mode (agent_timeout>0)', () => {
-    it('routes to agent with timeout during working hours', async () => {
-      const conv = { id: 'conv-1', conversation_status: 'ai_active', chatwoot_conversation_id: 42 };
+    it('routes to agent with timeout during working hours (new conversation)', async () => {
+      const conv = { id: 'conv-1', conversation_status: 'closed', chatwoot_conversation_id: 42 };
       mockConversationService.getOrCreate.mockResolvedValue(conv as any);
       mockConversationService.addMessage.mockResolvedValue({} as any);
       mockConversationService.setStatus.mockResolvedValue(undefined);
@@ -280,7 +280,7 @@ describe('message-handler', () => {
     });
 
     it('passes custom agent_timeout_seconds to startTimeout', async () => {
-      const conv = { id: 'conv-1', conversation_status: 'ai_active', chatwoot_conversation_id: 42 };
+      const conv = { id: 'conv-1', conversation_status: 'closed', chatwoot_conversation_id: 42 };
       mockConversationService.getOrCreate.mockResolvedValue(conv as any);
       mockConversationService.addMessage.mockResolvedValue({} as any);
       mockConversationService.setStatus.mockResolvedValue(undefined);
@@ -301,6 +301,31 @@ describe('message-handler', () => {
         expect.objectContaining({ conversationId: 'conv-1' }),
         300
       );
+    });
+
+    it('routes to AI directly when conversation is already ai_active (after timeout)', async () => {
+      const conv = { id: 'conv-1', conversation_status: 'ai_active', chatwoot_conversation_id: 42 };
+      mockConversationService.getOrCreate.mockResolvedValue(conv as any);
+      mockConversationService.addMessage.mockResolvedValue({} as any);
+      mockConversationService.getRecentMessages.mockResolvedValue([]);
+      mockChatwootService.sendMessage.mockResolvedValue(undefined);
+      mockAiService.generateResponse.mockResolvedValue({ text: 'AI immediate reply', shouldEscalate: false, usedDatabaseSearch: false, tokenUsage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 } });
+      mockBusinessHours.isWithinWorkingHours.mockReturnValue(true);
+
+      await handleIncomingMessage(
+        makeTenant({ agent_timeout_seconds: 180 }),
+        makeSender(),
+        'Follow up question',
+        '100',
+        mockMessenger
+      );
+
+      // AI should respond immediately — not set pending_human or restart timeout
+      expect(mockAiService.generateResponse).toHaveBeenCalled();
+      expect(mockMessenger.sendTextMessage).toHaveBeenCalledWith(expect.anything(), 'user-1', 'AI immediate reply');
+      expect(mockConversationService.setStatus).not.toHaveBeenCalledWith('conv-1', 'pending_human');
+      expect(mockConversationService.setPendingAgent).not.toHaveBeenCalled();
+      expect(mockAgentTimeout.startTimeout).not.toHaveBeenCalled();
     });
 
     it('falls back to AI when no Chatwoot in Human-First mode', async () => {

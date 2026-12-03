@@ -287,6 +287,12 @@ async function handleHumanFirstMode(
     return;
   }
 
+  // If AI already took over (after agent timeout), continue with AI
+  if (conversation.conversation_status === 'ai_active') {
+    await handleAIFirstMode(tenant, conversation, sender, text, messenger);
+    return;
+  }
+
   const chatwootConvId = await ensureChatwootConversation(tenant, conversation, sender);
 
   if (chatwootConvId) {
