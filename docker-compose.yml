@@ -87,5 +87,20 @@ services:
       REDIS_URL: redis://redis:6379
     command: bundle exec sidekiq -C config/sidekiq.yml
 
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - ./admin/dist/admin/browser:/usr/share/nginx/html:ro
+      - ./widget/dist:/usr/share/nginx/widget:ro
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   pgdata:
