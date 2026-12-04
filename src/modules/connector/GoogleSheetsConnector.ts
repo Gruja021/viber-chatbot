@@ -15,6 +15,10 @@ function normalizeText(str: string): string {
   return removeDiacritics(str.toLowerCase());
 }
 
+function stemWord(word: string): string {
+  return word.length > 4 ? word.substring(0, 4) : word;
+}
+
 export class GoogleSheetsConnector implements IDataConnector {
   private credentials: GoogleSheetsCredentials;
 
@@ -57,11 +61,13 @@ export class GoogleSheetsConnector implements IDataConnector {
       const searchWords = normalizeText(searchTerm)
         .split(/\s+/)
         .filter((w) => w.length > 1);
+      const searchStems = searchWords.map(stemWord);
 
       const matched = dataRows
         .map((row) => {
           const rowText = row.map((cell: unknown) => normalizeText(String(cell))).join(' ');
-          const matchCount = searchWords.filter((word) => rowText.includes(word)).length;
+          const rowStems = rowText.split(/\s+/).map(stemWord);
+          const matchCount = searchStems.filter((stem) => rowStems.some((rs) => rs.includes(stem))).length;
           return { row, matchCount };
         })
         .filter(({ matchCount }) => matchCount > 0)

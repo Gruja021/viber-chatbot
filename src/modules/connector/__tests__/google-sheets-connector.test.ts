@@ -97,6 +97,48 @@ describe('GoogleSheetsConnector', () => {
       expect(result.data).toEqual([]);
     });
 
+    it('finds rows via stemming — "razmena" matches "razmenu"', async () => {
+      mockValuesGet.mockResolvedValue({
+        data: {
+          values: [
+            ['Pitanje', 'Odgovor'],
+            ['Kako funkcioniše razmenu?', 'Možete razmeniti proizvod u roku od 30 dana.'],
+            ['Gde se nalazite?', 'U centru Beograda.'],
+          ],
+        },
+      });
+
+      const result = await connector.query('razmena');
+
+      expect(result.success).toBe(true);
+      expect(result.total_results).toBe(1);
+      expect(result.data[0]).toEqual({
+        pitanje: 'Kako funkcioniše razmenu?',
+        odgovor: 'Možete razmeniti proizvod u roku od 30 dana.',
+      });
+    });
+
+    it('finds rows via stemming — "prodaja" matches "prodaje"', async () => {
+      mockValuesGet.mockResolvedValue({
+        data: {
+          values: [
+            ['Pitanje', 'Odgovor'],
+            ['Koje su cene prodaje?', 'Cene zavise od proizvoda.'],
+            ['Radno vreme?', 'Radimo od 9 do 17.'],
+          ],
+        },
+      });
+
+      const result = await connector.query('prodaja');
+
+      expect(result.success).toBe(true);
+      expect(result.total_results).toBe(1);
+      expect(result.data[0]).toEqual({
+        pitanje: 'Koje su cene prodaje?',
+        odgovor: 'Cene zavise od proizvoda.',
+      });
+    });
+
     it('limits results to 10', async () => {
       const rows = [['Name']];
       for (let i = 0; i < 20; i++) {
