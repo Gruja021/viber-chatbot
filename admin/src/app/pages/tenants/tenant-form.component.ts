@@ -369,8 +369,8 @@ const DAYS: DayOfWeek[] = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday
       gap: 16px;
     }
     mat-card { margin-bottom: 16px; }
-    mat-card-content { padding-bottom: 16px !important; }
-    mat-card-content mat-form-field { margin-bottom: 16px; }
+    mat-card-content { padding-bottom: 35px !important; }
+    mat-card-content mat-form-field { margin-bottom: 35px; }
     .full-width { width: 100%; }
     .day-row {
       display: flex;
