@@ -139,6 +139,76 @@ describe('GoogleSheetsConnector', () => {
       });
     });
 
+    it('short words (≤4 chars) require exact match — "cena" does not match "centar"', async () => {
+      mockValuesGet.mockResolvedValue({
+        data: {
+          values: [
+            ['Pitanje', 'Odgovor'],
+            ['Koja je cena dostave?', 'Dostava je besplatna.'],
+            ['Gde je centar?', 'U centru grada.'],
+          ],
+        },
+      });
+
+      const result = await connector.query('cena');
+
+      expect(result.success).toBe(true);
+      expect(result.total_results).toBe(1);
+      expect(result.data[0]).toEqual({
+        pitanje: 'Koja je cena dostave?',
+        odgovor: 'Dostava je besplatna.',
+      });
+    });
+
+    it('combines diacritics removal with stemming — "šalter" matches "šalteru"', async () => {
+      mockValuesGet.mockResolvedValue({
+        data: {
+          values: [
+            ['Pitanje', 'Odgovor'],
+            ['Dođite na šalteru 3.', 'Radno vreme šaltera je 9-15.'],
+            ['Parking info', 'Parking je besplatan.'],
+          ],
+        },
+      });
+
+      const result = await connector.query('šalter');
+
+      expect(result.success).toBe(true);
+      expect(result.total_results).toBe(1);
+      expect(result.data[0]).toEqual({
+        pitanje: 'Dođite na šalteru 3.',
+        odgovor: 'Radno vreme šaltera je 9-15.',
+      });
+    });
+
+    it('stems multiple search words — "ponuda razmena" matches "ponude razmenu"', async () => {
+      mockValuesGet.mockResolvedValue({
+        data: {
+          values: [
+            ['Pitanje', 'Odgovor'],
+            ['Koje ponude imate za razmenu?', 'Pogledajte katalog.'],
+            ['Radno vreme?', 'Radimo od 9 do 17.'],
+            ['Imate li ponude?', 'Da, pogledajte sajt.'],
+          ],
+        },
+      });
+
+      const result = await connector.query('ponuda razmena');
+
+      expect(result.success).toBe(true);
+      expect(result.total_results).toBe(2);
+      // Row with both words ranked first
+      expect(result.data[0]).toEqual({
+        pitanje: 'Koje ponude imate za razmenu?',
+        odgovor: 'Pogledajte katalog.',
+      });
+      // Row with only "ponude" ranked second
+      expect(result.data[1]).toEqual({
+        pitanje: 'Imate li ponude?',
+        odgovor: 'Da, pogledajte sajt.',
+      });
+    });
+
     it('limits results to 10', async () => {
       const rows = [['Name']];
       for (let i = 0; i < 20; i++) {
