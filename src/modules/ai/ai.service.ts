@@ -167,9 +167,7 @@ export const aiService = {
 
       if (connectorConfigs.length > 0) {
         connectorMap = createConnectorsForTenant(connectorConfigs);
-        if (connectorConfigs.length > 1) {
-          searchTool = buildSearchTool(connectorConfigs);
-        }
+        searchTool = buildSearchTool(connectorConfigs);
       } else {
         // Legacy fallback: single connector from tenant fields
         connectorMap = new Map();
