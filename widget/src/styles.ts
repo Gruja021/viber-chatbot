@@ -186,6 +186,17 @@ export function getStyles(color: string): string {
       color: white;
       border-bottom-right-radius: 4px;
     }
+    .tv-msg a {
+      color: inherit;
+      text-decoration: underline;
+      word-break: break-all;
+    }
+    .tv-msg a:hover {
+      opacity: 0.8;
+    }
+    .tv-msg.bot a, .tv-msg.agent a {
+      color: ${color};
+    }
     .tv-msg-time {
       font-size: 11px;
       opacity: 0.6;

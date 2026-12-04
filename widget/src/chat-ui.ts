@@ -202,7 +202,7 @@ export class ChatUI {
     }
 
     const textEl = document.createElement('span');
-    textEl.textContent = msg.text;
+    textEl.innerHTML = this.linkify(msg.text);
     wrapper.appendChild(textEl);
 
     // Timestamp
@@ -258,5 +258,17 @@ export class ChatUI {
     const div = document.createElement('div');
     div.textContent = text;
     return div.innerHTML;
+  }
+
+  private linkify(text: string): string {
+    const urlRegex = /(https?:\/\/[^\s<>"']+)/g;
+    const parts = text.split(urlRegex);
+    return parts
+      .map(part =>
+        urlRegex.test(part)
+          ? `<a href="${this.escapeHtml(part)}" target="_blank" rel="noopener noreferrer">${this.escapeHtml(part)}</a>`
+          : this.escapeHtml(part)
+      )
+      .join('');
   }
 }
