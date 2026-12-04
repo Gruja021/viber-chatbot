@@ -298,21 +298,23 @@ const DAYS: DayOfWeek[] = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday
                 }
               </div>
 
-              <mat-divider style="margin: 16px 0;"></mat-divider>
+              <mat-divider style="margin: 16px 0 24px;"></mat-divider>
 
-              <mat-form-field appearance="outline">
-                <mat-label>Web Chat Timeout (seconds)</mat-label>
-                <input matInput formControlName="web_agent_timeout_seconds" type="number">
-                @if (form.get('web_agent_timeout_seconds')?.hasError('min')) {
-                  <mat-error>Minimum 0 seconds</mat-error>
-                }
-                @if (form.get('web_agent_timeout_seconds')?.hasError('max')) {
-                  <mat-error>Maximum 86400 seconds</mat-error>
-                }
-                <mat-hint>{{ getWebModeHint() }}</mat-hint>
-              </mat-form-field>
+              <div class="form-row">
+                <mat-form-field appearance="outline">
+                  <mat-label>Web Chat Timeout (seconds)</mat-label>
+                  <input matInput formControlName="web_agent_timeout_seconds" type="number">
+                  @if (form.get('web_agent_timeout_seconds')?.hasError('min')) {
+                    <mat-error>Minimum 0 seconds</mat-error>
+                  }
+                  @if (form.get('web_agent_timeout_seconds')?.hasError('max')) {
+                    <mat-error>Maximum 86400 seconds</mat-error>
+                  }
+                  <mat-hint>{{ getWebModeHint() }}</mat-hint>
+                </mat-form-field>
+              </div>
 
-              <mat-form-field appearance="outline" class="full-width">
+              <mat-form-field appearance="outline" class="full-width" style="margin-top: 16px;">
                 <mat-label>Web Escalation Message</mat-label>
                 <textarea matInput formControlName="web_escalation_message" rows="3"
                           maxlength="500"
@@ -367,6 +369,8 @@ const DAYS: DayOfWeek[] = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday
       gap: 16px;
     }
     mat-card { margin-bottom: 16px; }
+    mat-card-content { padding-bottom: 16px !important; }
+    mat-card-content mat-form-field { margin-bottom: 16px; }
     .full-width { width: 100%; }
     .day-row {
       display: flex;
