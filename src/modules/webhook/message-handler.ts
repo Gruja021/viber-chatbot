@@ -105,7 +105,7 @@ export async function handleIncomingMessage(
 
     // Restart agent timeout (use platform-specific timeout for web)
     const pendingTimeout = sender.platform === 'web'
-      ? tenant.web_agent_timeout_seconds
+      ? (tenant.web_agent_timeout_seconds ?? 0)
       : tenant.agent_timeout_seconds;
     await agentTimeoutService.startTimeout({
       conversationId: conversation.id,
@@ -126,7 +126,7 @@ export async function handleIncomingMessage(
 
   // 6. WITHIN WORKING HOURS — check mode (use platform-specific timeout for web)
   const effectiveTimeout = sender.platform === 'web'
-    ? tenant.web_agent_timeout_seconds
+    ? (tenant.web_agent_timeout_seconds ?? 0)
     : tenant.agent_timeout_seconds;
 
   if (effectiveTimeout === 0) {
