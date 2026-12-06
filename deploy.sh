@@ -85,23 +85,23 @@ echo "Widget built."
 
 # Pull latest images and rebuild
 echo "--- Pulling images and building ---"
-docker compose -f docker-compose.prod.yml pull
-docker compose -f docker-compose.prod.yml build app
+docker compose pull
+docker compose build app
 
 # Deploy with zero-downtime restart
 echo "--- Starting services ---"
-docker compose -f docker-compose.prod.yml up -d
+docker compose up -d
 
 # Wait for health check
 echo "--- Waiting for app to be healthy ---"
 for i in $(seq 1 30); do
-  if docker compose -f docker-compose.prod.yml exec -T app wget -qO- http://localhost:3000/health 2>/dev/null | grep -q '"ok"'; then
+  if docker compose exec -T app wget -qO- http://localhost:3000/health 2>/dev/null | grep -q '"ok"'; then
     echo "App is healthy!"
     break
   fi
   if [ "$i" -eq 30 ]; then
     echo "ERROR: App failed to become healthy after 30 attempts."
-    docker compose -f docker-compose.prod.yml logs app --tail=50
+    docker compose logs app --tail=50
     exit 1
   fi
   echo "  Waiting... ($i/30)"
@@ -117,7 +117,7 @@ for i in $(seq 1 30); do
   fi
   if [ "$i" -eq 30 ]; then
     echo "WARNING: Chatwoot did not become ready after 30 attempts."
-    echo "  Check logs: docker compose -f docker-compose.prod.yml logs chatwoot-rails --tail=50"
+    echo "  Check logs: docker compose logs chatwoot-rails --tail=50"
   fi
   echo "  Waiting... ($i/30)"
   sleep 3
@@ -129,4 +129,4 @@ echo "App:      ${WEBHOOK_BASE_URL}/health"
 echo "Admin:    ${CORS_ORIGIN}"
 echo "Chatwoot: ${CHATWOOT_FRONTEND_URL}"
 echo ""
-docker compose -f docker-compose.prod.yml ps
+docker compose ps
