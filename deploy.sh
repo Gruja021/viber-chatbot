@@ -75,6 +75,14 @@ if [ ! -f nginx/ssl/cert.pem ] || [ ! -f nginx/ssl/key.pem ]; then
   echo "  Continuing without SSL (HTTP only)..."
 fi
 
+# Build widget
+echo "--- Building widget ---"
+cd widget
+npm install --production=false
+npm run build
+cd ..
+echo "Widget built."
+
 # Pull latest images and rebuild
 echo "--- Pulling images and building ---"
 docker compose -f docker-compose.prod.yml pull
