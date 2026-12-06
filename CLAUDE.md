@@ -93,6 +93,19 @@ Angular 19 SPA za upravljanje tenantima. Standalone komponente, signal-based sta
 - **Lead capture** — tiho logovanje korisničkih upita u pozadini
 - **Telegram je besplatan** — Viber botovi koštaju 115 EUR/mesečno, Telegram je besplatna alternativa za development i testiranje
 
+## Deploy (produkcija)
+
+```bash
+cd /opt/tellvivo && git pull && ./deploy.sh
+```
+
+Skripta automatski: builda widget, builda app Docker kontejner, restartuje servise i čeka health check.
+
+Za admin dashboard rebuild dodati `--build-admin` flag:
+```bash
+cd /opt/tellvivo && git pull && ./deploy.sh --build-admin
+```
+
 ## Rules
 
 - **NEVER modify code without explicit user approval.** Always describe the proposed changes first and ask for confirmation before applying any edits to the codebase.
