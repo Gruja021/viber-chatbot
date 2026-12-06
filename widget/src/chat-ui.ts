@@ -41,7 +41,7 @@ export class ChatUI {
   private render(): void {
     // Inject styles
     const style = document.createElement('style');
-    style.textContent = getStyles(this.config.widgetColor);
+    style.textContent = getStyles(this.config.widgetColor, this.config.bottomOffset);
     this.shadowRoot.appendChild(style);
 
     // Bubble

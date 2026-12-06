@@ -1,4 +1,7 @@
-export function getStyles(color: string): string {
+export function getStyles(color: string, bottomOffset?: number | null): string {
+  const bubbleBottom = bottomOffset ?? 24;
+  const bubbleBottomMobile = bottomOffset ?? 16;
+  const chatBottom = bubbleBottom + 76; // bubble height (60) + gap (16)
   // Derive a darker shade for hover/gradients
   const darkerColor = adjustBrightness(color, -20);
   const lighterColor = adjustBrightness(color, 40);
@@ -22,7 +25,7 @@ export function getStyles(color: string): string {
     /* Bubble button */
     .tv-bubble {
       position: fixed;
-      bottom: 24px;
+      bottom: ${bubbleBottom}px;
       right: 24px;
       width: 60px;
       height: 60px;
@@ -55,7 +58,7 @@ export function getStyles(color: string): string {
     /* Chat window */
     .tv-chat-window {
       position: fixed;
-      bottom: 100px;
+      bottom: ${chatBottom}px;
       right: 24px;
       width: 380px;
       height: 520px;
@@ -365,7 +368,7 @@ export function getStyles(color: string): string {
       .tv-bubble {
         width: 56px;
         height: 56px;
-        bottom: 16px;
+        bottom: ${bubbleBottomMobile}px;
         right: 16px;
       }
       .tv-msg { max-width: 85%; }

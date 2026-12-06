@@ -68,8 +68,8 @@ export const tenantRepository = {
         chatwoot_inbox_id, chatwoot_api_token, timezone, working_hours, handover_keywords,
         agent_timeout_seconds, session_timeout_hours,
         monthly_credit_limit, per_conversation_message_limit, bonus_credits, credit_limit_message, auto_escalate_media, widget_color,
-        web_agent_timeout_seconds, web_escalation_message)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)
+        widget_bottom_offset, web_agent_timeout_seconds, web_escalation_message)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26)
        RETURNING *`,
       [
         input.slug,
@@ -95,6 +95,7 @@ export const tenantRepository = {
         input.credit_limit_message ?? null,
         input.auto_escalate_media ?? true,
         input.widget_color || null,
+        input.widget_bottom_offset ?? null,
         input.web_agent_timeout_seconds ?? 0,
         input.web_escalation_message ?? null,
       ]
@@ -198,6 +199,10 @@ export const tenantRepository = {
     if (input.widget_color !== undefined) {
       fields.push(`widget_color = $${idx++}`);
       values.push(input.widget_color);
+    }
+    if (input.widget_bottom_offset !== undefined) {
+      fields.push(`widget_bottom_offset = $${idx++}`);
+      values.push(input.widget_bottom_offset);
     }
     if (input.web_agent_timeout_seconds !== undefined) {
       fields.push(`web_agent_timeout_seconds = $${idx++}`);

@@ -298,6 +298,18 @@ const DAYS: DayOfWeek[] = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday
                 }
               </div>
 
+              <mat-form-field appearance="outline">
+                <mat-label>Widget Bottom Offset (px)</mat-label>
+                <input matInput formControlName="widget_bottom_offset" type="number">
+                @if (form.get('widget_bottom_offset')?.hasError('min')) {
+                  <mat-error>Minimum 0 pixels</mat-error>
+                }
+                @if (form.get('widget_bottom_offset')?.hasError('max')) {
+                  <mat-error>Maximum 500 pixels</mat-error>
+                }
+                <mat-hint>Distance from bottom of screen in pixels. Leave empty for default (24px desktop, 16px mobile).</mat-hint>
+              </mat-form-field>
+
               <mat-divider style="margin: 16px 0 24px;"></mat-divider>
 
               <div class="form-row">
@@ -440,6 +452,7 @@ export class TenantFormComponent implements OnInit {
     credit_limit_message: [''],
     auto_escalate_media: [true],
     widget_color: ['', [Validators.pattern(/^#[0-9A-Fa-f]{6}$/)]],
+    widget_bottom_offset: [null, [Validators.min(0), Validators.max(500)]],
     web_agent_timeout_seconds: [0, [Validators.min(0), Validators.max(86400)]],
     web_escalation_message: [''],
     timezone: ['Europe/Belgrade'],
@@ -535,6 +548,7 @@ export class TenantFormComponent implements OnInit {
       credit_limit_message: raw.credit_limit_message || null,
       auto_escalate_media: raw.auto_escalate_media,
       widget_color: raw.widget_color || null,
+      widget_bottom_offset: raw.widget_bottom_offset !== null && raw.widget_bottom_offset !== '' ? Number(raw.widget_bottom_offset) : null,
       web_agent_timeout_seconds: raw.web_agent_timeout_seconds ?? 0,
       web_escalation_message: raw.web_escalation_message || null,
       timezone: raw.timezone || undefined,
@@ -603,6 +617,7 @@ export class TenantFormComponent implements OnInit {
           credit_limit_message: t.credit_limit_message || '',
           auto_escalate_media: t.auto_escalate_media ?? true,
           widget_color: t.widget_color || '',
+          widget_bottom_offset: t.widget_bottom_offset ?? null,
           web_agent_timeout_seconds: t.web_agent_timeout_seconds ?? 0,
           web_escalation_message: t.web_escalation_message || '',
           timezone: t.timezone || 'Europe/Belgrade',

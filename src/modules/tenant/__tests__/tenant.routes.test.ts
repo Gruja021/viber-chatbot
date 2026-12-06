@@ -1057,6 +1057,61 @@ describe('tenant.routes integration', () => {
     });
   });
 
+  describe('widget_bottom_offset validation', () => {
+    it('accepts valid widget_bottom_offset', async () => {
+      mockService.update.mockResolvedValue({ ...mockPublicTenant, widget_bottom_offset: 70 } as any);
+
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ widget_bottom_offset: 70 });
+
+      expect(res.status).toBe(200);
+    });
+
+    it('accepts null widget_bottom_offset', async () => {
+      mockService.update.mockResolvedValue({ ...mockPublicTenant, widget_bottom_offset: null } as any);
+
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ widget_bottom_offset: null });
+
+      expect(res.status).toBe(200);
+    });
+
+    it('accepts widget_bottom_offset of 0', async () => {
+      mockService.update.mockResolvedValue({ ...mockPublicTenant, widget_bottom_offset: 0 } as any);
+
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ widget_bottom_offset: 0 });
+
+      expect(res.status).toBe(200);
+    });
+
+    it('rejects negative widget_bottom_offset', async () => {
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ widget_bottom_offset: -10 });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('widget_bottom_offset');
+    });
+
+    it('rejects widget_bottom_offset over 500', async () => {
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ widget_bottom_offset: 501 });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('widget_bottom_offset');
+    });
+  });
+
   describe('POST /api/tenants with auto_setup_chatwoot', () => {
     it('passes auto_setup_chatwoot to service create', async () => {
       mockService.create.mockResolvedValue(mockPublicTenant as any);

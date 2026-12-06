@@ -24,6 +24,7 @@ router.get('/config/:tenantSlug', async (req: Request, res: Response, next: Next
     res.json({
       firm_name: tenant.firm_name,
       widget_color: tenant.widget_color,
+      widget_bottom_offset: tenant.widget_bottom_offset,
     });
   } catch (err) {
     next(err);

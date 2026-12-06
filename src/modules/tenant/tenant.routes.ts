@@ -123,6 +123,14 @@ function validateTenantInput(body: Record<string, unknown>, isCreate: boolean): 
     }
   }
 
+  // Widget bottom offset
+  if (body.widget_bottom_offset !== undefined && body.widget_bottom_offset !== null) {
+    const val = Number(body.widget_bottom_offset);
+    if (isNaN(val) || val < 0 || val > 500) {
+      return 'widget_bottom_offset must be between 0 and 500, or null';
+    }
+  }
+
   // Widget color
   if (body.widget_color !== undefined && body.widget_color !== null) {
     if (typeof body.widget_color !== 'string' || !/^#[0-9A-Fa-f]{6}$/.test(body.widget_color)) {

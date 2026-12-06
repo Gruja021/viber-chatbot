@@ -65,6 +65,7 @@ function makeTenant(overrides: Partial<Tenant> = {}): Tenant {
     credit_limit_message: null,
     auto_escalate_media: true,
     widget_color: null,
+    widget_bottom_offset: null,
     web_agent_timeout_seconds: 0,
     web_escalation_message: null,
     status: 'active',

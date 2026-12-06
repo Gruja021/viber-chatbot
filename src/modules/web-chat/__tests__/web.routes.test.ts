@@ -18,6 +18,7 @@ describe('web.routes', () => {
         slug: 'test-shop',
         firm_name: 'Test Shop',
         widget_color: '#FF6B35',
+        widget_bottom_offset: null,
       } as any);
 
       const res = await request(app).get('/api/web/config/test-shop');
@@ -26,6 +27,7 @@ describe('web.routes', () => {
       expect(res.body).toEqual({
         firm_name: 'Test Shop',
         widget_color: '#FF6B35',
+        widget_bottom_offset: null,
       });
     });
 
@@ -41,6 +43,36 @@ describe('web.routes', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.widget_color).toBeNull();
+    });
+
+    it('returns widget_bottom_offset when set', async () => {
+      mockTenantService.getBySlug.mockResolvedValue({
+        id: 't6',
+        slug: 'offset-shop',
+        firm_name: 'Offset Shop',
+        widget_color: '#FF6B35',
+        widget_bottom_offset: 70,
+      } as any);
+
+      const res = await request(app).get('/api/web/config/offset-shop');
+
+      expect(res.status).toBe(200);
+      expect(res.body.widget_bottom_offset).toBe(70);
+    });
+
+    it('returns null widget_bottom_offset when not set', async () => {
+      mockTenantService.getBySlug.mockResolvedValue({
+        id: 't7',
+        slug: 'no-offset',
+        firm_name: 'No Offset',
+        widget_color: null,
+        widget_bottom_offset: null,
+      } as any);
+
+      const res = await request(app).get('/api/web/config/no-offset');
+
+      expect(res.status).toBe(200);
+      expect(res.body.widget_bottom_offset).toBeNull();
     });
 
     it('returns 404 for unknown tenant', async () => {
@@ -66,12 +98,13 @@ describe('web.routes', () => {
       expect(res.status).toBe(200);
     });
 
-    it('only returns firm_name and widget_color (no sensitive data)', async () => {
+    it('only returns firm_name, widget_color and widget_bottom_offset (no sensitive data)', async () => {
       mockTenantService.getBySlug.mockResolvedValue({
         id: 't4',
         slug: 'secure-tenant',
         firm_name: 'Secure Corp',
         widget_color: '#123456',
+        widget_bottom_offset: null,
         viber_auth_token: 'secret-viber-token',
         openai_api_key: 'secret-openai-key',
         chatwoot_api_token: 'secret-chatwoot-token',
@@ -81,7 +114,7 @@ describe('web.routes', () => {
       const res = await request(app).get('/api/web/config/secure-tenant');
 
       expect(res.status).toBe(200);
-      expect(Object.keys(res.body)).toEqual(['firm_name', 'widget_color']);
+      expect(Object.keys(res.body)).toEqual(['firm_name', 'widget_color', 'widget_bottom_offset']);
       expect(res.body.firm_name).toBe('Secure Corp');
     });
 

@@ -38,6 +38,7 @@ export interface Tenant {
   credit_limit_message: string | null;
   auto_escalate_media: boolean;
   widget_color: string | null;
+  widget_bottom_offset: number | null;
   web_agent_timeout_seconds: number;
   web_escalation_message: string | null;
   status: TenantStatus;
@@ -99,6 +100,7 @@ export interface CreateTenantInput {
   credit_limit_message?: string | null;
   auto_escalate_media?: boolean;
   widget_color?: string | null;
+  widget_bottom_offset?: number | null;
   web_agent_timeout_seconds?: number;
   web_escalation_message?: string | null;
   auto_setup_chatwoot?: boolean;

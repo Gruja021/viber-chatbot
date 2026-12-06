@@ -789,6 +789,94 @@ describe('TenantFormComponent', () => {
     });
   });
 
+  // ---- Widget Bottom Offset ----
+  describe('Widget Bottom Offset', () => {
+    it('should have widget_bottom_offset form control with default null', () => {
+      setup(null);
+      fixture.detectChanges();
+
+      const ctrl = component.form.get('widget_bottom_offset');
+      expect(ctrl).toBeTruthy();
+      expect(ctrl?.value).toBeNull();
+    });
+
+    it('should validate widget_bottom_offset min 0', () => {
+      setup(null);
+      fixture.detectChanges();
+
+      const ctrl = component.form.get('widget_bottom_offset');
+      ctrl?.setValue(-1);
+      expect(ctrl?.hasError('min')).toBeTrue();
+
+      ctrl?.setValue(0);
+      expect(ctrl?.hasError('min')).toBeFalse();
+    });
+
+    it('should validate widget_bottom_offset max 500', () => {
+      setup(null);
+      fixture.detectChanges();
+
+      const ctrl = component.form.get('widget_bottom_offset');
+      ctrl?.setValue(501);
+      expect(ctrl?.hasError('max')).toBeTrue();
+
+      ctrl?.setValue(500);
+      expect(ctrl?.hasError('max')).toBeFalse();
+    });
+
+    it('should include widget_bottom_offset in create payload', () => {
+      setup(null);
+      fixture.detectChanges();
+
+      component.form.patchValue({
+        slug: 'offset-co',
+        firm_name: 'Offset Co',
+        widget_bottom_offset: 70,
+      });
+      component.onSubmit();
+
+      const req = httpTesting.expectOne('/api/tenants');
+      expect(req.request.body.widget_bottom_offset).toBe(70);
+      req.flush(makeTenant({ id: 'new-id', slug: 'offset-co' }));
+    });
+
+    it('should send null for empty widget_bottom_offset', () => {
+      setup(null);
+      fixture.detectChanges();
+
+      component.form.patchValue({
+        slug: 'no-offset',
+        firm_name: 'No Offset Co',
+        widget_bottom_offset: null,
+      });
+      component.onSubmit();
+
+      const req = httpTesting.expectOne('/api/tenants');
+      expect(req.request.body.widget_bottom_offset).toBeNull();
+      req.flush(makeTenant({ id: 'new-id', slug: 'no-offset' }));
+    });
+
+    it('should load widget_bottom_offset in edit mode', () => {
+      setup('tenant-1');
+      fixture.detectChanges();
+      httpTesting.expectOne('/api/tenants/tenant-1').flush(
+        makeTenant({ widget_bottom_offset: 80 })
+      );
+
+      expect(component.form.get('widget_bottom_offset')?.value).toBe(80);
+    });
+
+    it('should load null widget_bottom_offset as null in edit mode', () => {
+      setup('tenant-1');
+      fixture.detectChanges();
+      httpTesting.expectOne('/api/tenants/tenant-1').flush(
+        makeTenant({ widget_bottom_offset: null })
+      );
+
+      expect(component.form.get('widget_bottom_offset')?.value).toBeNull();
+    });
+  });
+
   // ---- Web Chat Settings ----
   describe('Web Chat Settings', () => {
     it('should have web_agent_timeout_seconds form control with default 0', () => {

@@ -3,6 +3,7 @@ export interface WidgetConfig {
   dataColor: string | null;
   firmName: string;
   widgetColor: string;
+  bottomOffset: number | null;
 }
 
 export interface ChatMessage {

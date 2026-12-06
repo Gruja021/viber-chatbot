@@ -20,19 +20,22 @@ const DEFAULT_COLOR = '#7C3AED';
   }
 
   const dataColor = scriptTag.getAttribute('data-color');
+  const dataBottomOffset = scriptTag.getAttribute('data-bottom-offset');
+  const bottomOffset = dataBottomOffset ? parseInt(dataBottomOffset, 10) : null;
 
   // Determine server URL from script src
   const scriptSrc = scriptTag.src;
   const serverUrl = new URL(scriptSrc).origin;
 
   // Initialize
-  init(tenantSlug, dataColor, serverUrl);
+  init(tenantSlug, dataColor, bottomOffset, serverUrl);
 })();
 
-async function init(tenantSlug: string, dataColor: string | null, serverUrl: string): Promise<void> {
+async function init(tenantSlug: string, dataColor: string | null, bottomOffset: number | null, serverUrl: string): Promise<void> {
   // 1. Fetch tenant config
   let firmName = 'Support';
   let widgetColor: string | null = null;
+  let configBottomOffset: number | null = null;
 
   try {
     const res = await fetch(`${serverUrl}/api/web/config/${tenantSlug}`);
@@ -40,6 +43,7 @@ async function init(tenantSlug: string, dataColor: string | null, serverUrl: str
       const data = await res.json();
       firmName = data.firm_name || firmName;
       widgetColor = data.widget_color;
+      configBottomOffset = data.widget_bottom_offset ?? null;
     }
   } catch (err) {
     console.warn('[Tellvivo] Failed to fetch config, using defaults');
@@ -48,11 +52,15 @@ async function init(tenantSlug: string, dataColor: string | null, serverUrl: str
   // 2. Resolve color (priority: data-color > widget_color > theme-color meta > default)
   const resolvedColor = resolveColor(dataColor, widgetColor);
 
+  // data-bottom-offset attribute overrides config from API
+  const resolvedBottomOffset = bottomOffset ?? configBottomOffset;
+
   const config: WidgetConfig = {
     tenantSlug,
     dataColor,
     firmName,
     widgetColor: resolvedColor,
+    bottomOffset: resolvedBottomOffset,
   };
 
   // 3. Create host element and UI
