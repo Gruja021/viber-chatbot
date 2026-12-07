@@ -180,3 +180,102 @@ export interface UpdateConnectorInput {
   is_active?: boolean;
   priority?: number;
 }
+
+// --- Escalation types ---
+
+export type EscalationType = 'ai_escalation' | 'credit_limit' | 'handover_keyword' | 'off_hours';
+
+export interface Escalation {
+  id: string;
+  tenant_id: string;
+  conversation_id: string;
+  escalation_type: EscalationType;
+  reason: string;
+  user_message: string | null;
+  resolved: boolean;
+  resolved_at: string | null;
+  knowledge_base_entry_id: string | null;
+  created_at: string;
+}
+
+export interface EscalationStats {
+  total: number;
+  unresolved: number;
+  by_type: {
+    escalation_type: EscalationType;
+    count: number;
+  }[];
+  top_reasons: {
+    reason: string;
+    count: number;
+    escalation_type: EscalationType;
+  }[];
+}
+
+// --- Knowledge Base types ---
+
+export interface KBEntry {
+  id: string;
+  tenant_id: string;
+  question: string;
+  answer: string;
+  keywords: string[];
+  is_active: boolean;
+  usage_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateKBInput {
+  question: string;
+  answer: string;
+  keywords?: string[];
+  is_active?: boolean;
+}
+
+export interface UpdateKBInput {
+  question?: string;
+  answer?: string;
+  keywords?: string[];
+  is_active?: boolean;
+}
+
+// --- Analytics types ---
+
+export type AnalyticsPeriod = '7d' | '30d' | '90d';
+
+export interface AnalyticsSummary {
+  total_conversations: number;
+  ai_resolved: number;
+  escalated: number;
+  ai_resolution_rate: number;
+  avg_ai_messages_per_conversation: number;
+  total_credits_used: number;
+}
+
+export interface DailyVolume {
+  date: string;
+  conversations: number;
+  messages: number;
+  escalations: number;
+}
+
+export interface PlatformBreakdown {
+  platform: string;
+  count: number;
+  percentage: number;
+}
+
+export interface EscalationBreakdown {
+  escalation_type: string;
+  count: number;
+}
+
+export interface AnalyticsDashboard {
+  period: AnalyticsPeriod;
+  summary: AnalyticsSummary;
+  daily_volumes: DailyVolume[];
+  platform_breakdown: PlatformBreakdown[];
+  escalation_breakdown: EscalationBreakdown[];
+  top_escalation_reasons: { reason: string; count: number }[];
+}

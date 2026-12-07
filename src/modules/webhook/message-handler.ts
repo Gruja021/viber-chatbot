@@ -5,6 +5,7 @@ import { aiService } from '../ai/ai.service';
 import { isWithinWorkingHours, matchesHandoverKeyword } from '../business-hours/business-hours.service';
 import { agentTimeoutService } from '../agent-timeout/agent-timeout.service';
 import { aiCreditsService } from '../ai-credits/ai-credits.service';
+import { escalationService } from '../escalation/escalation.service';
 import { CreditType } from '../ai-credits/ai-credits.types';
 import { AIResponse } from '../ai/ai.types';
 import { PlatformSender, PlatformMessenger } from '../../types/platform';
@@ -68,6 +69,15 @@ export async function handleIncomingMessage(
         content: `[Handover] Korisnik je zatražio razgovor sa agentom. Poruka: "${text}"`,
       });
     }
+
+    // Log escalation (fire-and-forget)
+    escalationService.logEscalation({
+      tenant_id: tenant.id,
+      conversation_id: conversation.id,
+      escalation_type: 'handover_keyword',
+      reason: `Handover keyword matched: "${text}"`,
+      user_message: text,
+    }).catch(err => logger.error({ err }, 'Failed to log handover keyword escalation'));
 
     const escalationMsg = sender.platform === 'web' && tenant.web_escalation_message
       ? tenant.web_escalation_message
@@ -179,6 +189,15 @@ async function handleOffHours(
       });
     }
 
+    // Log escalation (fire-and-forget)
+    escalationService.logEscalation({
+      tenant_id: tenant.id,
+      conversation_id: conversation.id,
+      escalation_type: 'off_hours',
+      reason: aiResponse.escalationReason || 'AI ne može da reši pitanje',
+      user_message: text,
+    }).catch(err => logger.error({ err }, 'Failed to log off-hours escalation'));
+
     await messenger.sendTextMessage(tenant, sender.userId, aiResponse.text);
     await conversationService.addMessage(conversation.id, 'assistant', aiResponse.text);
     return;
@@ -249,6 +268,15 @@ async function handleAIFirstMode(
         content: `[AI Escalation] ${aiResponse.escalationReason || 'AI ne može da reši pitanje'}`,
       });
     }
+
+    // Log escalation (fire-and-forget)
+    escalationService.logEscalation({
+      tenant_id: tenant.id,
+      conversation_id: conversation.id,
+      escalation_type: 'ai_escalation',
+      reason: aiResponse.escalationReason || 'AI ne može da reši pitanje',
+      user_message: text,
+    }).catch(err => logger.error({ err }, 'Failed to log AI escalation'));
 
     await messenger.sendTextMessage(tenant, sender.userId, aiResponse.text);
     await conversationService.addMessage(conversation.id, 'assistant', aiResponse.text);
@@ -366,6 +394,15 @@ async function callAIWithCreditCheck(
       await conversationService.setStatus(conversation.id, 'human_active');
       await conversationService.setHandover(conversation.id, 24 * 60);
     }
+
+    // Log escalation (fire-and-forget)
+    escalationService.logEscalation({
+      tenant_id: tenant.id,
+      conversation_id: conversation.id,
+      escalation_type: 'credit_limit',
+      reason: creditCheck.reason || 'Monthly AI credit limit reached',
+      user_message: text,
+    }).catch(err => logger.error({ err }, 'Failed to log credit limit escalation'));
 
     return null;
   }

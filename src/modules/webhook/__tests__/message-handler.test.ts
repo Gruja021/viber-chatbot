@@ -5,6 +5,7 @@ import { aiService } from '../../ai/ai.service';
 import * as businessHoursService from '../../business-hours/business-hours.service';
 import { agentTimeoutService } from '../../agent-timeout/agent-timeout.service';
 import { aiCreditsService } from '../../ai-credits/ai-credits.service';
+import { escalationService } from '../../escalation/escalation.service';
 import { PlatformMessenger, PlatformSender } from '../../../types/platform';
 
 jest.mock('../../conversation/conversation.service');
@@ -13,6 +14,7 @@ jest.mock('../../ai/ai.service');
 jest.mock('../../business-hours/business-hours.service');
 jest.mock('../../agent-timeout/agent-timeout.service');
 jest.mock('../../ai-credits/ai-credits.service');
+jest.mock('../../escalation/escalation.service');
 
 const mockConversationService = conversationService as jest.Mocked<typeof conversationService>;
 const mockChatwootService = chatwootService as jest.Mocked<typeof chatwootService>;
@@ -20,6 +22,7 @@ const mockAiService = aiService as jest.Mocked<typeof aiService>;
 const mockBusinessHours = businessHoursService as jest.Mocked<typeof businessHoursService>;
 const mockAgentTimeout = agentTimeoutService as jest.Mocked<typeof agentTimeoutService>;
 const mockAiCredits = aiCreditsService as jest.Mocked<typeof aiCreditsService>;
+const mockEscalationService = escalationService as jest.Mocked<typeof escalationService>;
 
 const mockMessenger: jest.Mocked<PlatformMessenger> = {
   sendTextMessage: jest.fn().mockResolvedValue(undefined),
@@ -59,6 +62,7 @@ describe('message-handler', () => {
     // Default: credits always allowed, deduction succeeds
     mockAiCredits.checkCredits.mockResolvedValue({ allowed: true });
     mockAiCredits.deductCredits.mockResolvedValue(true);
+    mockEscalationService.logEscalation.mockResolvedValue({} as any);
   });
 
   describe('handleWelcomeMessage', () => {
@@ -1028,6 +1032,174 @@ describe('message-handler', () => {
         expect.any(Object),
         'gpt-4o'
       );
+    });
+  });
+
+  describe('escalation logging', () => {
+    it('logs handover_keyword escalation on keyword match', async () => {
+      const conv = { id: 'conv-1', conversation_status: 'ai_active', chatwoot_conversation_id: null };
+      mockConversationService.getOrCreate.mockResolvedValue(conv as any);
+      mockConversationService.addMessage.mockResolvedValue({} as any);
+      mockConversationService.setStatus.mockResolvedValue(undefined);
+      mockConversationService.setHandover.mockResolvedValue(undefined);
+      mockChatwootService.findOrCreateConversation.mockResolvedValue(42);
+      mockChatwootService.addInternalNote.mockResolvedValue(undefined);
+      mockBusinessHours.matchesHandoverKeyword.mockReturnValue(true);
+
+      await handleIncomingMessage(
+        makeTenant(),
+        makeSender(),
+        'agent please',
+        '100',
+        mockMessenger
+      );
+
+      expect(mockEscalationService.logEscalation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenant_id: 't-1',
+          conversation_id: 'conv-1',
+          escalation_type: 'handover_keyword',
+          user_message: 'agent please',
+        })
+      );
+    });
+
+    it('logs ai_escalation when AI escalates during working hours', async () => {
+      const conv = { id: 'conv-1', conversation_status: 'ai_active', chatwoot_conversation_id: null };
+      mockConversationService.getOrCreate.mockResolvedValue(conv as any);
+      mockConversationService.addMessage.mockResolvedValue({} as any);
+      mockConversationService.setStatus.mockResolvedValue(undefined);
+      mockConversationService.setHandover.mockResolvedValue(undefined);
+      mockChatwootService.findOrCreateConversation.mockResolvedValue(42);
+      mockChatwootService.addInternalNote.mockResolvedValue(undefined);
+      mockBusinessHours.isWithinWorkingHours.mockReturnValue(true);
+      mockAiService.generateResponse.mockResolvedValue({
+        text: '',
+        shouldEscalate: true,
+        escalationReason: 'Cannot answer pricing question',
+      } as any);
+
+      await handleIncomingMessage(
+        makeTenant(),
+        makeSender(),
+        'What is the price?',
+        '100',
+        mockMessenger
+      );
+
+      expect(mockEscalationService.logEscalation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenant_id: 't-1',
+          conversation_id: 'conv-1',
+          escalation_type: 'ai_escalation',
+          reason: 'Cannot answer pricing question',
+          user_message: 'What is the price?',
+        })
+      );
+    });
+
+    it('logs off_hours escalation when AI escalates outside working hours', async () => {
+      const conv = { id: 'conv-1', conversation_status: 'ai_active', chatwoot_conversation_id: null };
+      mockConversationService.getOrCreate.mockResolvedValue(conv as any);
+      mockConversationService.addMessage.mockResolvedValue({} as any);
+      mockBusinessHours.isWithinWorkingHours.mockReturnValue(false);
+      mockAiService.generateResponse.mockResolvedValue({
+        text: '',
+        shouldEscalate: true,
+        escalationReason: 'Cannot answer technical question',
+      } as any);
+      mockChatwootService.findOrCreateConversation.mockResolvedValue(42);
+      mockChatwootService.addInternalNote.mockResolvedValue(undefined);
+
+      await handleIncomingMessage(
+        makeTenant(),
+        makeSender(),
+        'Technical question',
+        '100',
+        mockMessenger
+      );
+
+      expect(mockEscalationService.logEscalation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenant_id: 't-1',
+          conversation_id: 'conv-1',
+          escalation_type: 'off_hours',
+          user_message: 'Technical question',
+        })
+      );
+    });
+
+    it('logs credit_limit escalation when credits exhausted', async () => {
+      const conv = { id: 'conv-1', conversation_status: 'ai_active', chatwoot_conversation_id: null };
+      mockConversationService.getOrCreate.mockResolvedValue(conv as any);
+      mockConversationService.addMessage.mockResolvedValue({} as any);
+      mockConversationService.setStatus.mockResolvedValue(undefined);
+      mockConversationService.setHandover.mockResolvedValue(undefined);
+      mockChatwootService.findOrCreateConversation.mockResolvedValue(42);
+      mockChatwootService.addInternalNote.mockResolvedValue(undefined);
+      mockAiCredits.checkCredits.mockResolvedValue({ allowed: false, reason: 'Monthly limit reached' });
+
+      await handleIncomingMessage(
+        makeTenant(),
+        makeSender(),
+        'Help me please',
+        '100',
+        mockMessenger
+      );
+
+      expect(mockEscalationService.logEscalation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenant_id: 't-1',
+          conversation_id: 'conv-1',
+          escalation_type: 'credit_limit',
+          user_message: 'Help me please',
+        })
+      );
+    });
+
+    it('does not break message handling when escalation logging fails', async () => {
+      const conv = { id: 'conv-1', conversation_status: 'ai_active', chatwoot_conversation_id: null };
+      mockConversationService.getOrCreate.mockResolvedValue(conv as any);
+      mockConversationService.addMessage.mockResolvedValue({} as any);
+      mockConversationService.setStatus.mockResolvedValue(undefined);
+      mockConversationService.setHandover.mockResolvedValue(undefined);
+      mockChatwootService.findOrCreateConversation.mockResolvedValue(42);
+      mockChatwootService.addInternalNote.mockResolvedValue(undefined);
+      mockBusinessHours.matchesHandoverKeyword.mockReturnValue(true);
+      // Escalation logging fails - should not throw
+      mockEscalationService.logEscalation.mockRejectedValue(new Error('DB down'));
+
+      // Should NOT throw even if escalation logging fails (fire-and-forget)
+      await expect(
+        handleIncomingMessage(
+          makeTenant(),
+          makeSender(),
+          'agent',
+          '100',
+          mockMessenger
+        )
+      ).resolves.not.toThrow();
+    });
+
+    it('does not log escalation when AI responds successfully', async () => {
+      const conv = { id: 'conv-1', conversation_status: 'ai_active', chatwoot_conversation_id: null };
+      mockConversationService.getOrCreate.mockResolvedValue(conv as any);
+      mockConversationService.addMessage.mockResolvedValue({} as any);
+      mockBusinessHours.isWithinWorkingHours.mockReturnValue(false);
+      mockAiService.generateResponse.mockResolvedValue({
+        text: 'Here is the answer!',
+        shouldEscalate: false,
+      } as any);
+
+      await handleIncomingMessage(
+        makeTenant(),
+        makeSender(),
+        'What is your policy?',
+        '100',
+        mockMessenger
+      );
+
+      expect(mockEscalationService.logEscalation).not.toHaveBeenCalled();
     });
   });
 });

@@ -85,6 +85,16 @@ import { Tenant, TenantHealthResponse, CreditUsageSummary } from '../../core/mod
                   </span>
                 </mat-list-item>
                 <mat-list-item>
+                  <span matListItemTitle>Insights</span>
+                  <span matListItemLine class="insights-links">
+                    <a [routerLink]="['/tenants', tenant()!.id, 'escalations']">Unanswered Questions</a>
+                    <span class="link-sep">|</span>
+                    <a [routerLink]="['/tenants', tenant()!.id, 'knowledge-base']">Knowledge Base</a>
+                    <span class="link-sep">|</span>
+                    <a [routerLink]="['/tenants', tenant()!.id, 'analytics']">Analytics</a>
+                  </span>
+                </mat-list-item>
+                <mat-list-item>
                   <span matListItemTitle>Timezone</span>
                   <span matListItemLine>{{ tenant()!.timezone }}</span>
                 </mat-list-item>
@@ -442,6 +452,8 @@ import { Tenant, TenantHealthResponse, CreditUsageSummary } from '../../core/mod
       border-radius: 50%;
       border: 2px solid #e0e0e0;
     }
+    .insights-links { display: flex; gap: 4px; }
+    .link-sep { color: #ccc; }
   `],
 })
 export class TenantDetailComponent implements OnInit {

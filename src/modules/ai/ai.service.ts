@@ -8,6 +8,8 @@ import { connectorRepository } from '../connector/connector.repository';
 import { IDataConnector, TenantConnector, NamedConnectorQueryResult } from '../connector/connector.types';
 import { ANTI_HALLUCINATION_PREFIX, NO_DATABASE_SUFFIX } from './ai.prompts';
 import { AIResponse } from './ai.types';
+import { knowledgeBaseRepository } from '../knowledge-base/knowledge-base.repository';
+import { KnowledgeBaseEntry } from '../knowledge-base/knowledge-base.types';
 
 const MODEL = 'gpt-4o-mini';
 const MAX_FUNCTION_CALLS = 3;
@@ -78,13 +80,20 @@ function buildSearchTool(connectorConfigs: TenantConnector[]): OpenAI.Chat.Compl
   };
 }
 
-function buildSystemMessage(tenant: Tenant, hasConnector: boolean): string {
+function buildSystemMessage(tenant: Tenant, hasConnector: boolean, kbEntries: KnowledgeBaseEntry[] = []): string {
   let prompt = ANTI_HALLUCINATION_PREFIX;
   if (tenant.system_prompt) {
     prompt += '\n\n' + tenant.system_prompt;
   }
   if (!hasConnector) {
     prompt += NO_DATABASE_SUFFIX;
+  }
+  if (kbEntries.length > 0) {
+    prompt += '\n\n--- KNOWLEDGE BASE ---\n';
+    for (const entry of kbEntries) {
+      prompt += `Q: ${entry.question}\nA: ${entry.answer}\n`;
+    }
+    prompt += '--- END KNOWLEDGE BASE ---';
   }
   return prompt;
 }
@@ -181,7 +190,22 @@ export const aiService = {
       logger.info({ tenantId: tenant.id, hasConnector, connectorCount: connectorMap.size }, 'AI connector status');
       const hasChatwoot = !!(tenant.chatwoot_api_token);
 
-      const systemMessage = buildSystemMessage(tenant, hasConnector);
+      // Fetch relevant KB entries for context
+      let kbEntries: KnowledgeBaseEntry[] = [];
+      try {
+        kbEntries = await knowledgeBaseRepository.searchRelevant(tenant.id, userMessage, 5);
+        if (kbEntries.length > 0) {
+          logger.info({ tenantId: tenant.id, kbCount: kbEntries.length }, 'KB entries found for context');
+          // Fire-and-forget: increment usage counts
+          for (const entry of kbEntries) {
+            knowledgeBaseRepository.incrementUsageCount(entry.id).catch(() => {});
+          }
+        }
+      } catch (err) {
+        logger.error({ err, tenantId: tenant.id }, 'Failed to fetch KB entries, continuing without');
+      }
+
+      const systemMessage = buildSystemMessage(tenant, hasConnector, kbEntries);
       const messages = formatMessages(systemMessage, conversationHistory, userMessage);
       const tools = buildTools(hasConnector, hasChatwoot, searchTool);
 

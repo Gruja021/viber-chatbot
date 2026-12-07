@@ -29,11 +29,21 @@ jest.mock('../../connector/connector.repository', () => ({
   },
 }));
 
+// Mock knowledge base repository
+jest.mock('../../knowledge-base/knowledge-base.repository', () => ({
+  knowledgeBaseRepository: {
+    searchRelevant: jest.fn(),
+    incrementUsageCount: jest.fn(),
+  },
+}));
+
 import { createConnector, createConnectorsForTenant } from '../../connector/connector.factory';
 import { connectorRepository } from '../../connector/connector.repository';
+import { knowledgeBaseRepository } from '../../knowledge-base/knowledge-base.repository';
 const mockCreateConnector = createConnector as jest.Mock;
 const mockCreateConnectorsForTenant = createConnectorsForTenant as jest.Mock;
 const mockConnectorRepo = connectorRepository as jest.Mocked<typeof connectorRepository>;
+const mockKbRepo = knowledgeBaseRepository as jest.Mocked<typeof knowledgeBaseRepository>;
 
 function makeTenant(overrides: Partial<Tenant> = {}): Tenant {
   return {
@@ -93,6 +103,9 @@ describe('aiService', () => {
     mockCreateConnector.mockReturnValue(null);
     // Default: no multi-connectors (legacy mode)
     mockConnectorRepo.findActiveByTenantId.mockResolvedValue([]);
+    // Default: no KB entries
+    mockKbRepo.searchRelevant.mockResolvedValue([]);
+    mockKbRepo.incrementUsageCount.mockResolvedValue(undefined);
   });
 
   describe('generateResponse without connector', () => {
@@ -770,6 +783,150 @@ describe('aiService', () => {
       expect(result.text).toBe('Found in both');
       expect(mockProducts.query).toHaveBeenCalledWith('widget');
       expect(mockPrices.query).toHaveBeenCalledWith('widget');
+    });
+  });
+
+  describe('knowledge base context injection', () => {
+    it('searches KB for relevant entries before AI call', async () => {
+      mockCreate.mockResolvedValue({
+        choices: [{ message: { content: 'Response' }, finish_reason: 'stop' }],
+      });
+
+      await aiService.generateResponse(makeTenant(), [], 'What is the return policy?');
+
+      expect(mockKbRepo.searchRelevant).toHaveBeenCalledWith('t-1', 'What is the return policy?', 5);
+    });
+
+    it('includes KB entries in system prompt', async () => {
+      mockKbRepo.searchRelevant.mockResolvedValue([
+        {
+          id: 'kb-1', tenant_id: 't-1',
+          question: 'What is the return policy?',
+          answer: 'You can return within 30 days.',
+          keywords: [], is_active: true, usage_count: 0,
+          created_at: new Date(), updated_at: new Date(),
+        },
+        {
+          id: 'kb-2', tenant_id: 't-1',
+          question: 'How long does shipping take?',
+          answer: '3-5 business days.',
+          keywords: [], is_active: true, usage_count: 0,
+          created_at: new Date(), updated_at: new Date(),
+        },
+      ]);
+
+      mockCreate.mockResolvedValue({
+        choices: [{ message: { content: 'Response' }, finish_reason: 'stop' }],
+      });
+
+      await aiService.generateResponse(makeTenant(), [], 'return policy');
+
+      const systemMsg = mockCreate.mock.calls[0][0].messages[0];
+      expect(systemMsg.content).toContain('--- KNOWLEDGE BASE ---');
+      expect(systemMsg.content).toContain('Q: What is the return policy?');
+      expect(systemMsg.content).toContain('A: You can return within 30 days.');
+      expect(systemMsg.content).toContain('Q: How long does shipping take?');
+      expect(systemMsg.content).toContain('A: 3-5 business days.');
+      expect(systemMsg.content).toContain('--- END KNOWLEDGE BASE ---');
+    });
+
+    it('does not include KB section when no entries found', async () => {
+      mockKbRepo.searchRelevant.mockResolvedValue([]);
+
+      mockCreate.mockResolvedValue({
+        choices: [{ message: { content: 'Response' }, finish_reason: 'stop' }],
+      });
+
+      await aiService.generateResponse(makeTenant(), [], 'test');
+
+      const systemMsg = mockCreate.mock.calls[0][0].messages[0];
+      expect(systemMsg.content).not.toContain('--- KNOWLEDGE BASE ---');
+    });
+
+    it('increments usage count for each KB entry found', async () => {
+      mockKbRepo.searchRelevant.mockResolvedValue([
+        { id: 'kb-1', tenant_id: 't-1', question: 'q1', answer: 'a1', keywords: [], is_active: true, usage_count: 0, created_at: new Date(), updated_at: new Date() },
+        { id: 'kb-2', tenant_id: 't-1', question: 'q2', answer: 'a2', keywords: [], is_active: true, usage_count: 0, created_at: new Date(), updated_at: new Date() },
+      ]);
+
+      mockCreate.mockResolvedValue({
+        choices: [{ message: { content: 'Response' }, finish_reason: 'stop' }],
+      });
+
+      await aiService.generateResponse(makeTenant(), [], 'test');
+
+      expect(mockKbRepo.incrementUsageCount).toHaveBeenCalledWith('kb-1');
+      expect(mockKbRepo.incrementUsageCount).toHaveBeenCalledWith('kb-2');
+      expect(mockKbRepo.incrementUsageCount).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not increment usage count when no entries found', async () => {
+      mockKbRepo.searchRelevant.mockResolvedValue([]);
+
+      mockCreate.mockResolvedValue({
+        choices: [{ message: { content: 'Response' }, finish_reason: 'stop' }],
+      });
+
+      await aiService.generateResponse(makeTenant(), [], 'test');
+
+      expect(mockKbRepo.incrementUsageCount).not.toHaveBeenCalled();
+    });
+
+    it('continues without KB when searchRelevant fails', async () => {
+      mockKbRepo.searchRelevant.mockRejectedValue(new Error('KB search failed'));
+
+      mockCreate.mockResolvedValue({
+        choices: [{ message: { content: 'Response without KB' }, finish_reason: 'stop' }],
+      });
+
+      const result = await aiService.generateResponse(makeTenant(), [], 'test');
+
+      // Should still return a response despite KB failure
+      expect(result.text).toBe('Response without KB');
+      expect(result.shouldEscalate).toBe(false);
+
+      // System prompt should not contain KB section
+      const systemMsg = mockCreate.mock.calls[0][0].messages[0];
+      expect(systemMsg.content).not.toContain('--- KNOWLEDGE BASE ---');
+    });
+
+    it('continues when incrementUsageCount fails (fire-and-forget)', async () => {
+      mockKbRepo.searchRelevant.mockResolvedValue([
+        { id: 'kb-1', tenant_id: 't-1', question: 'q', answer: 'a', keywords: [], is_active: true, usage_count: 0, created_at: new Date(), updated_at: new Date() },
+      ]);
+      mockKbRepo.incrementUsageCount.mockRejectedValue(new Error('DB error'));
+
+      mockCreate.mockResolvedValue({
+        choices: [{ message: { content: 'Response' }, finish_reason: 'stop' }],
+      });
+
+      // Should NOT throw
+      const result = await aiService.generateResponse(makeTenant(), [], 'test');
+      expect(result.text).toBe('Response');
+    });
+
+    it('passes KB entries along with other system prompt components', async () => {
+      mockKbRepo.searchRelevant.mockResolvedValue([
+        { id: 'kb-1', tenant_id: 't-1', question: 'FAQ', answer: 'Answer', keywords: [], is_active: true, usage_count: 0, created_at: new Date(), updated_at: new Date() },
+      ]);
+
+      mockCreate.mockResolvedValue({
+        choices: [{ message: { content: 'Response' }, finish_reason: 'stop' }],
+      });
+
+      await aiService.generateResponse(
+        makeTenant({ system_prompt: 'Custom prompt.' }),
+        [],
+        'test'
+      );
+
+      const systemMsg = mockCreate.mock.calls[0][0].messages[0];
+      // Should contain anti-hallucination prefix, custom prompt, NO_DATABASE_SUFFIX, and KB
+      expect(systemMsg.content).toContain(ANTI_HALLUCINATION_PREFIX);
+      expect(systemMsg.content).toContain('Custom prompt.');
+      expect(systemMsg.content).toContain(NO_DATABASE_SUFFIX);
+      expect(systemMsg.content).toContain('Q: FAQ');
+      expect(systemMsg.content).toContain('A: Answer');
     });
   });
 });
