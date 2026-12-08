@@ -597,6 +597,82 @@ describe('aiService', () => {
       expect(result.usedDatabaseSearch).toBe(true);
     });
 
+    it('injects no-hallucination system message when search returns zero results', async () => {
+      mockCreateConnector.mockReturnValue({
+        query: mockQuery,
+        testConnection: jest.fn(),
+      });
+
+      mockCreate.mockResolvedValueOnce({
+        choices: [{
+          message: {
+            content: null,
+            tool_calls: [{
+              id: 'call-1', type: 'function',
+              function: { name: 'search_database', arguments: '{"search_term":"poruci"}' },
+            }],
+          },
+          finish_reason: 'tool_calls',
+        }],
+      });
+
+      mockQuery.mockResolvedValue({
+        success: true, data: [], total_results: 0,
+        source: 'google_sheets', query_description: '',
+      });
+
+      mockCreate.mockResolvedValueOnce({
+        choices: [{ message: { content: 'Nemam tu informaciju.' }, finish_reason: 'stop' }],
+      });
+
+      await aiService.generateResponse(makeTenant(), [], 'kako da porucim?');
+
+      // Second call should include the no-hallucination system message
+      const secondCallMessages = mockCreate.mock.calls[1][0].messages;
+      const systemGuard = secondCallMessages.find(
+        (m: any) => m.role === 'system' && m.content.includes('NO results')
+      );
+      expect(systemGuard).toBeDefined();
+      expect(systemGuard.content).toContain('Do NOT answer from your general knowledge');
+    });
+
+    it('does not inject no-hallucination message when search returns results', async () => {
+      mockCreateConnector.mockReturnValue({
+        query: mockQuery,
+        testConnection: jest.fn(),
+      });
+
+      mockCreate.mockResolvedValueOnce({
+        choices: [{
+          message: {
+            content: null,
+            tool_calls: [{
+              id: 'call-1', type: 'function',
+              function: { name: 'search_database', arguments: '{"search_term":"widget"}' },
+            }],
+          },
+          finish_reason: 'tool_calls',
+        }],
+      });
+
+      mockQuery.mockResolvedValue({
+        success: true, data: [{ name: 'Widget A' }], total_results: 1,
+        source: 'google_sheets', query_description: '',
+      });
+
+      mockCreate.mockResolvedValueOnce({
+        choices: [{ message: { content: 'Widget A je dostupan.' }, finish_reason: 'stop' }],
+      });
+
+      await aiService.generateResponse(makeTenant(), [], 'widget');
+
+      const secondCallMessages = mockCreate.mock.calls[1][0].messages;
+      const systemGuard = secondCallMessages.find(
+        (m: any) => m.role === 'system' && m.content.includes('NO results')
+      );
+      expect(systemGuard).toBeUndefined();
+    });
+
     it('sets usedDatabaseSearch=false when no database search is used', async () => {
       mockCreate.mockResolvedValue({
         choices: [{ message: { content: 'Simple reply' }, finish_reason: 'stop' }],
