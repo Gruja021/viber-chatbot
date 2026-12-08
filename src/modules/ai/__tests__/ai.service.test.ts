@@ -238,6 +238,50 @@ describe('aiService', () => {
       expect(mockCreate.mock.calls[0][0].tools[0].function.name).toBe('search_database');
     });
 
+    it('sends tool_choice required on first call when tools exist', async () => {
+      mockCreate.mockResolvedValueOnce({
+        choices: [{
+          message: {
+            content: null,
+            tool_calls: [{
+              id: 'call-1',
+              type: 'function',
+              function: { name: 'search_database', arguments: '{"search_term":"test"}' },
+            }],
+          },
+          finish_reason: 'tool_calls',
+        }],
+      });
+
+      mockQuery.mockResolvedValue({
+        success: true, data: [], total_results: 0,
+        source: 'google_sheets', query_description: '',
+      });
+
+      mockCreate.mockResolvedValueOnce({
+        choices: [{ message: { content: 'No results' }, finish_reason: 'stop' }],
+      });
+
+      await aiService.generateResponse(makeTenant(), [], 'test');
+
+      // First call should have tool_choice: 'required'
+      expect(mockCreate.mock.calls[0][0].tool_choice).toBe('required');
+      // Second call (after tool result) should NOT have tool_choice: 'required'
+      expect(mockCreate.mock.calls[1][0].tool_choice).toBeUndefined();
+    });
+
+    it('does not send tool_choice when no tools exist', async () => {
+      mockCreateConnector.mockReturnValue(null);
+
+      mockCreate.mockResolvedValue({
+        choices: [{ message: { content: 'Response' }, finish_reason: 'stop' }],
+      });
+
+      await aiService.generateResponse(makeTenant({ chatwoot_api_token: null }), [], 'test');
+
+      expect(mockCreate.mock.calls[0][0].tool_choice).toBeUndefined();
+    });
+
     it('does not include NO_DATABASE_SUFFIX when connector exists', async () => {
       mockCreate.mockResolvedValue({
         choices: [{ message: { content: 'Response' }, finish_reason: 'stop' }],

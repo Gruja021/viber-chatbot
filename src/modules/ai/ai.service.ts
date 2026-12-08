@@ -221,6 +221,7 @@ export const aiService = {
         max_tokens: 1024,
         messages,
         tools,
+        tool_choice: tools ? 'required' : undefined,
       });
 
       totalPromptTokens += response.usage?.prompt_tokens ?? 0;
