@@ -636,7 +636,7 @@ describe('aiService', () => {
       expect(systemGuard.content).toContain('Do NOT answer from your general knowledge');
     });
 
-    it('does not inject no-hallucination message when search returns results', async () => {
+    it('injects results-only guard message when search returns results', async () => {
       mockCreateConnector.mockReturnValue({
         query: mockQuery,
         testConnection: jest.fn(),
@@ -667,10 +667,11 @@ describe('aiService', () => {
       await aiService.generateResponse(makeTenant(), [], 'widget');
 
       const secondCallMessages = mockCreate.mock.calls[1][0].messages;
-      const systemGuard = secondCallMessages.find(
-        (m: any) => m.role === 'system' && m.content.includes('NO results')
+      const resultsGuard = secondCallMessages.find(
+        (m: any) => m.role === 'system' && m.content.includes('Answer ONLY based on the search results')
       );
-      expect(systemGuard).toBeUndefined();
+      expect(resultsGuard).toBeDefined();
+      expect(resultsGuard.content).toContain('Do NOT add any information from your general knowledge');
     });
 
     it('sets usedDatabaseSearch=false when no database search is used', async () => {

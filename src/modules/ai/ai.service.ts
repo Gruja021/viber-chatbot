@@ -299,6 +299,11 @@ export const aiService = {
                 role: 'system',
                 content: 'The database search returned NO results. You MUST tell the user you could not find this information and suggest contacting an agent. Do NOT answer from your general knowledge.',
               });
+            } else {
+              messages.push({
+                role: 'system',
+                content: 'Answer ONLY based on the search results above. Do NOT add any information from your general knowledge. If the results do not directly answer the user\'s question, tell them you don\'t have that specific information and suggest contacting an agent.',
+              });
             }
 
             functionCallCount++;
