@@ -5,6 +5,8 @@ import { chatwootProvisioningService } from '../chatwoot/chatwoot.provisioning';
 import { aiCreditsService } from '../ai-credits/ai-credits.service';
 import { env } from '../../config/env';
 import { adminAuth } from '../../middleware/admin-auth';
+import { tenantUserService } from '../tenant-user/tenant-user.service';
+import { tenantUserRepository } from '../tenant-user/tenant-user.repository';
 
 const router = Router();
 
@@ -350,6 +352,80 @@ router.delete('/:id/agents/:agentId', async (req: Request, res: Response, next: 
       agentId
     );
 
+    res.status(204).send();
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Portal user management ---
+
+router.get('/:id/users', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const tenant = await tenantService.getPublicById(req.params.id as string);
+    if (!tenant) {
+      res.status(404).json({ error: 'Tenant not found' });
+      return;
+    }
+    const users = await tenantUserService.listUsers(req.params.id as string);
+    res.json(users);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/:id/users', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { email, password, name } = req.body;
+    if (!email || !password || !name) {
+      res.status(400).json({ error: 'email, password, and name are required' });
+      return;
+    }
+    if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      res.status(400).json({ error: 'Invalid email format' });
+      return;
+    }
+    if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
+      res.status(400).json({ error: 'Password must be between 8 and 128 characters' });
+      return;
+    }
+    if (typeof name !== 'string' || name.length > 255) {
+      res.status(400).json({ error: 'Name must be a string with max 255 characters' });
+      return;
+    }
+
+    const tenant = await tenantService.getPublicById(req.params.id as string);
+    if (!tenant) {
+      res.status(404).json({ error: 'Tenant not found' });
+      return;
+    }
+
+    const user = await tenantUserService.createUser(req.params.id as string, email, password, name);
+    res.status(201).json(user);
+  } catch (err: any) {
+    if (err.code === '23505') {
+      res.status(409).json({ error: 'A user with this email already exists for this tenant' });
+      return;
+    }
+    next(err);
+  }
+});
+
+router.delete('/:id/users/:userId', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const tenant = await tenantService.getPublicById(req.params.id as string);
+    if (!tenant) {
+      res.status(404).json({ error: 'Tenant not found' });
+      return;
+    }
+
+    const user = await tenantUserRepository.findByIdAndTenantId(req.params.userId as string, req.params.id as string);
+    if (!user) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+
+    await tenantUserService.deleteUser(req.params.userId as string);
     res.status(204).send();
   } catch (err) {
     next(err);

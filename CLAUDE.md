@@ -87,7 +87,7 @@ Angular 19 SPA za upravljanje tenantima. Standalone komponente, signal-based sta
 
 - **Tenant izolacija je kritična** — poruke firme A ne smeju nikad stići do firme B
 - **Platform izolacija** — conversations su unique po `(tenant_id, platform, platform_user_id)`, isti korisnik na Viberu i Telegramu su odvojene konverzacije
-- **Anti-halucinacija** — striktni system prompts koji sprečavaju AI da izmišlja cene/podatke
+- **Anti-halucinacija** — troslojni sistem: (1) striktni system prompts koji zabranjuju odgovaranje iz opšteg znanja na biznis pitanja, (2) `tool_choice: 'required'` forsira poziv search_database/escalate pre odgovora, (3) kod-level guard poruke nakon pretrage koje ograničavaju AI da odgovara isključivo na osnovu rezultata
 - **Radno vreme** — tokom radnog vremena rutiranje zavisi od moda (AI-First: AI odmah, Human-First: radnik pa AI fallback), van radnog vremena AI odgovara u oba moda
 - **Media podrška** — trenutno samo tekst; slike, PDF, video i audio se ignorišu (planirano za buduću fazu)
 - **Lead capture** — tiho logovanje korisničkih upita u pozadini

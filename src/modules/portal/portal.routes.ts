@@ -1,0 +1,251 @@
+import { Router, Request, Response, NextFunction } from 'express';
+import { tenantUserService } from '../tenant-user/tenant-user.service';
+import { tenantService } from '../tenant/tenant.service';
+import { escalationService } from '../escalation/escalation.service';
+import { escalationRepository } from '../escalation/escalation.repository';
+import { knowledgeBaseService } from '../knowledge-base/knowledge-base.service';
+import { knowledgeBaseRepository } from '../knowledge-base/knowledge-base.repository';
+import { analyticsService } from '../analytics/analytics.service';
+import { tenantAuth } from '../../middleware/tenant-auth';
+import { loginRateLimiter } from '../../middleware/rate-limiter';
+import { AnalyticsPeriod } from '../analytics/analytics.types';
+
+const router = Router();
+
+// --- Public: Login ---
+router.post('/login', loginRateLimiter, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { slug, email, password } = req.body;
+    if (!slug || !email || !password
+        || typeof slug !== 'string' || typeof email !== 'string' || typeof password !== 'string') {
+      res.status(400).json({ error: 'slug, email, and password are required' });
+      return;
+    }
+
+    if (password.length > 128) {
+      res.status(400).json({ error: 'Password too long' });
+      return;
+    }
+
+    const tenant = await tenantService.getBySlug(slug);
+    if (!tenant) {
+      res.status(401).json({ error: 'Invalid credentials' });
+      return;
+    }
+
+    const result = await tenantUserService.authenticate(tenant.id, email, password);
+    if (!result) {
+      res.status(401).json({ error: 'Invalid credentials' });
+      return;
+    }
+
+    res.json({
+      token: result.token,
+      tenant_id: tenant.id,
+      tenant_slug: tenant.slug,
+      firm_name: tenant.firm_name,
+      user_id: result.user.id,
+      email: result.user.email,
+      name: result.user.name,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Protected routes ---
+router.use(tenantAuth);
+
+// GET /api/portal/me
+router.get('/me', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const user = await tenantUserService.getUserById(req.tenantAuth!.userId);
+    if (!user) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    const tenant = await tenantService.getPublicById(req.tenantAuth!.tenantId);
+    res.json({
+      user,
+      tenant: tenant ? { id: tenant.id, slug: tenant.slug, firm_name: tenant.firm_name } : null,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Escalations ---
+router.get('/escalations', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const tenantId = req.tenantAuth!.tenantId;
+    const resolved = req.query.resolved !== undefined
+      ? req.query.resolved === 'true'
+      : undefined;
+    const limit = Math.min(req.query.limit ? parseInt(req.query.limit as string, 10) : 50, 200);
+    const offset = req.query.offset ? parseInt(req.query.offset as string, 10) : 0;
+
+    if (isNaN(limit) || isNaN(offset) || limit < 1 || offset < 0) {
+      res.status(400).json({ error: 'Invalid pagination parameters' });
+      return;
+    }
+
+    const escalations = await escalationService.getEscalations(tenantId, { resolved, limit, offset });
+    res.json(escalations);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/escalations/stats', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const stats = await escalationService.getStats(req.tenantAuth!.tenantId);
+    res.json(stats);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/escalations/:eid', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const tenantId = req.tenantAuth!.tenantId;
+    const existing = await escalationRepository.findById(req.params.eid as string);
+    if (!existing || existing.tenant_id !== tenantId) {
+      res.status(404).json({ error: 'Escalation not found' });
+      return;
+    }
+
+    const updated = await escalationService.markResolved(
+      req.params.eid as string,
+      req.body.knowledge_base_entry_id
+    );
+    if (!updated) {
+      res.status(404).json({ error: 'Escalation not found' });
+      return;
+    }
+    res.json(updated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Knowledge Base ---
+router.get('/knowledge-base', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const tenantId = req.tenantAuth!.tenantId;
+    const search = req.query.search as string | undefined;
+    const limit = Math.min(req.query.limit ? parseInt(req.query.limit as string, 10) : 50, 200);
+    const offset = req.query.offset ? parseInt(req.query.offset as string, 10) : 0;
+
+    if (isNaN(limit) || isNaN(offset) || limit < 1 || offset < 0) {
+      res.status(400).json({ error: 'Invalid pagination parameters' });
+      return;
+    }
+
+    const entries = await knowledgeBaseService.getEntries(tenantId, { search, limit, offset });
+    res.json(entries);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/knowledge-base', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { question, answer } = req.body;
+    if (!question || !answer) {
+      res.status(400).json({ error: 'question and answer are required' });
+      return;
+    }
+    const entry = await knowledgeBaseService.createEntry(req.tenantAuth!.tenantId, req.body);
+    res.status(201).json(entry);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/knowledge-base/from-escalation', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { escalation_id, question, answer } = req.body;
+    if (!escalation_id || !question || !answer) {
+      res.status(400).json({ error: 'escalation_id, question, and answer are required' });
+      return;
+    }
+
+    // Verify escalation belongs to this tenant
+    const escalation = await escalationRepository.findById(escalation_id);
+    if (!escalation || escalation.tenant_id !== req.tenantAuth!.tenantId) {
+      res.status(404).json({ error: 'Escalation not found' });
+      return;
+    }
+
+    const entry = await knowledgeBaseService.createFromEscalation(req.tenantAuth!.tenantId, escalation_id, req.body);
+    res.status(201).json(entry);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/knowledge-base/:kbId', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const existing = await knowledgeBaseRepository.findById(req.params.kbId as string);
+    if (!existing || existing.tenant_id !== req.tenantAuth!.tenantId) {
+      res.status(404).json({ error: 'Knowledge base entry not found' });
+      return;
+    }
+
+    const updated = await knowledgeBaseService.updateEntry(req.params.kbId as string, req.body);
+    if (!updated) {
+      res.status(404).json({ error: 'Knowledge base entry not found' });
+      return;
+    }
+    res.json(updated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/knowledge-base/:kbId', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const existing = await knowledgeBaseRepository.findById(req.params.kbId as string);
+    if (!existing || existing.tenant_id !== req.tenantAuth!.tenantId) {
+      res.status(404).json({ error: 'Knowledge base entry not found' });
+      return;
+    }
+
+    await knowledgeBaseService.deleteEntry(req.params.kbId as string);
+    res.status(204).send();
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Analytics ---
+const VALID_PERIODS = ['7d', '30d', '90d'];
+
+function parsePeriod(value: unknown): AnalyticsPeriod {
+  if (typeof value === 'string' && VALID_PERIODS.includes(value)) {
+    return value as AnalyticsPeriod;
+  }
+  return '30d';
+}
+
+router.get('/analytics', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const period = parsePeriod(req.query.period);
+    const dashboard = await analyticsService.getDashboard(req.tenantAuth!.tenantId, period);
+    res.json(dashboard);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/analytics/summary', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const period = parsePeriod(req.query.period);
+    const summary = await analyticsService.getSummary(req.tenantAuth!.tenantId, period);
+    res.json(summary);
+  } catch (err) {
+    next(err);
+  }
+});
+
+export { router as portalRoutes };

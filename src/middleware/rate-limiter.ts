@@ -26,3 +26,15 @@ export const apiRateLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: 'Too many requests' },
 });
+
+export const loginRateLimiter = rateLimit({
+  store: new RedisStore({
+    sendCommand: (...args: string[]) => (redis as any).call(...(args as [string, ...string[]])),
+    prefix: 'rate:login:',
+  }),
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 10, // 10 attempts per 15 minutes per IP
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many login attempts, please try again later' },
+});

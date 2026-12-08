@@ -14,6 +14,7 @@ import { webhookRoutes } from './modules/webhook/webhook.routes';
 import { chatwootWebhookRoutes } from './modules/chatwoot/chatwoot.webhook.routes';
 import { telegramRoutes } from './modules/webhook/telegram.routes';
 import { webRoutes } from './modules/web-chat/web.routes';
+import { portalRoutes } from './modules/portal/portal.routes';
 import { checkDatabaseConnection } from './config/database';
 import { checkRedisConnection } from './config/redis';
 
@@ -79,6 +80,7 @@ app.use('/api/viber', webhookRoutes);
 app.use('/api/telegram', webhookRateLimiter, telegramRoutes);
 app.use('/api/chatwoot', webhookRateLimiter, chatwootWebhookRoutes);
 app.use('/api/web', apiRateLimiter, webRoutes);
+app.use('/api/portal', apiRateLimiter, portalRoutes);
 
 // Global error handler
 app.use(errorHandler);

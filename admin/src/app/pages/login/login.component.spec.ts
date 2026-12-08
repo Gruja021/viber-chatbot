@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -45,8 +45,8 @@ describe('LoginComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should have empty token initially', () => {
-    expect(component.token).toBe('');
+  it('should default to admin mode', () => {
+    expect(component.mode()).toBe('admin');
   });
 
   it('should have loading false initially', () => {
@@ -57,85 +57,120 @@ describe('LoginComponent', () => {
     expect(component.error()).toBe('');
   });
 
-  it('should not do anything on onLogin with empty token', () => {
-    component.token = '';
-    component.onLogin();
-    expect(component.loading()).toBeFalse();
+  it('should switch modes', () => {
+    component.setMode('tenant');
+    expect(component.mode()).toBe('tenant');
+    component.setMode('admin');
+    expect(component.mode()).toBe('admin');
   });
 
-  it('should set loading to true on login attempt', () => {
-    component.token = 'test-token';
-    component.onLogin();
-    expect(component.loading()).toBeTrue();
-
-    // Flush pending request
-    httpTesting.expectOne('/api/tenants').flush([]);
-  });
-
-  it('should call auth.login with the token', () => {
-    spyOn(authService, 'login').and.callThrough();
-    component.token = 'my-api-key';
-    component.onLogin();
-
-    expect(authService.login).toHaveBeenCalledWith('my-api-key');
-    httpTesting.expectOne('/api/tenants').flush([]);
-  });
-
-  it('should navigate to /dashboard on success', () => {
-    component.token = 'valid-token';
-    component.onLogin();
-
-    httpTesting.expectOne('/api/tenants').flush([]);
-
-    expect(router.navigate).toHaveBeenCalledWith(['/dashboard']);
-    expect(component.loading()).toBeFalse();
-  });
-
-  it('should call logout and set error on failure', () => {
-    spyOn(authService, 'logout').and.callThrough();
-    component.token = 'bad-token';
-    component.onLogin();
-
-    httpTesting.expectOne('/api/tenants').flush('Unauthorized', { status: 401, statusText: 'Unauthorized' });
-
-    expect(authService.logout).toHaveBeenCalled();
-    expect(component.error()).toBe('Invalid API token. Please check and try again.');
-    expect(component.loading()).toBeFalse();
-  });
-
-  it('should keep token in localStorage only after successful validation', () => {
-    component.token = 'test-token';
-    component.onLogin();
-
-    // Token is set immediately (optimistically)
-    expect(localStorage.getItem('admin_api_token')).toBe('test-token');
-
-    // Simulate success — token stays
-    httpTesting.expectOne('/api/tenants').flush([]);
-    expect(localStorage.getItem('admin_api_token')).toBe('test-token');
-  });
-
-  it('should remove token from localStorage on failed validation', () => {
-    component.token = 'bad-token';
-    component.onLogin();
-
-    // Token is set optimistically
-    expect(localStorage.getItem('admin_api_token')).toBe('bad-token');
-
-    // Simulate failure — token is removed via logout
-    httpTesting.expectOne('/api/tenants').flush('', { status: 401, statusText: 'Unauthorized' });
-    expect(localStorage.getItem('admin_api_token')).toBeNull();
-  });
-
-  it('should clear error when retrying login', () => {
-    component.token = 'bad';
-    component.onLogin();
-    httpTesting.expectOne('/api/tenants').flush('', { status: 401, statusText: 'Unauthorized' });
-    expect(component.error()).toBeTruthy();
-
-    component.token = 'retry';
-    component.onLogin();
+  it('should clear error when switching modes', () => {
+    component.error.set('Some error');
+    component.setMode('tenant');
     expect(component.error()).toBe('');
-    httpTesting.expectOne('/api/tenants').flush([]);
+  });
+
+  // Admin login
+  describe('admin login', () => {
+    it('should not do anything with empty token', () => {
+      component.token = '';
+      component.onAdminLogin();
+      expect(component.loading()).toBeFalse();
+    });
+
+    it('should set loading to true on admin login attempt', () => {
+      component.token = 'test-token';
+      component.onAdminLogin();
+      expect(component.loading()).toBeTrue();
+      httpTesting.expectOne('/api/tenants').flush([]);
+    });
+
+    it('should navigate to /dashboard on admin success', () => {
+      component.token = 'valid-token';
+      component.onAdminLogin();
+      httpTesting.expectOne('/api/tenants').flush([]);
+      expect(router.navigate).toHaveBeenCalledWith(['/dashboard']);
+    });
+
+    it('should call logout and set error on admin failure', () => {
+      spyOn(authService, 'logout').and.callThrough();
+      component.token = 'bad-token';
+      component.onAdminLogin();
+      httpTesting.expectOne('/api/tenants').flush('Unauthorized', { status: 401, statusText: 'Unauthorized' });
+      expect(authService.logout).toHaveBeenCalled();
+      expect(component.error()).toBe('Invalid API token. Please check and try again.');
+    });
+
+    it('should store token in localStorage', () => {
+      component.token = 'test-token';
+      component.onAdminLogin();
+      expect(localStorage.getItem('auth_token')).toBe('test-token');
+      httpTesting.expectOne('/api/tenants').flush([]);
+    });
+  });
+
+  // Tenant portal login
+  describe('tenant login', () => {
+    it('should not do anything with empty fields', () => {
+      component.slug = '';
+      component.email = '';
+      component.password = '';
+      component.onTenantLogin();
+      expect(component.loading()).toBeFalse();
+    });
+
+    it('should set loading to true on tenant login attempt', () => {
+      component.slug = 'test';
+      component.email = 'user@test.com';
+      component.password = 'password123';
+      component.onTenantLogin();
+      expect(component.loading()).toBeTrue();
+
+      httpTesting.expectOne('/api/portal/login').flush({
+        token: 'jwt', tenant_id: 't-1', tenant_slug: 'test',
+        firm_name: 'Test', user_id: 'u-1', email: 'user@test.com', name: 'User',
+      });
+    });
+
+    it('should navigate to /portal/dashboard on tenant success', () => {
+      component.slug = 'test';
+      component.email = 'user@test.com';
+      component.password = 'correct';
+      component.onTenantLogin();
+
+      httpTesting.expectOne('/api/portal/login').flush({
+        token: 'jwt', tenant_id: 't-1', tenant_slug: 'test',
+        firm_name: 'Test', user_id: 'u-1', email: 'user@test.com', name: 'User',
+      });
+
+      expect(router.navigate).toHaveBeenCalledWith(['/portal/dashboard']);
+    });
+
+    it('should set error on tenant login failure', () => {
+      component.slug = 'test';
+      component.email = 'user@test.com';
+      component.password = 'wrong';
+      component.onTenantLogin();
+
+      httpTesting.expectOne('/api/portal/login').flush('', { status: 401, statusText: 'Unauthorized' });
+
+      expect(component.error()).toBe('Invalid credentials. Check your slug, email, and password.');
+      expect(component.loading()).toBeFalse();
+    });
+
+    it('should store tenant session on success', () => {
+      component.slug = 'test';
+      component.email = 'user@test.com';
+      component.password = 'correct';
+      component.onTenantLogin();
+
+      httpTesting.expectOne('/api/portal/login').flush({
+        token: 'jwt-token', tenant_id: 't-1', tenant_slug: 'test',
+        firm_name: 'Test Firm', user_id: 'u-1', email: 'user@test.com', name: 'User',
+      });
+
+      expect(authService.isTenant()).toBeTrue();
+      expect(authService.tenantSession()?.firmName).toBe('Test Firm');
+    });
   });
 });

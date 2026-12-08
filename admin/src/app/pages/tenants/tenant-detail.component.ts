@@ -95,6 +95,12 @@ import { Tenant, TenantHealthResponse, CreditUsageSummary } from '../../core/mod
                   </span>
                 </mat-list-item>
                 <mat-list-item>
+                  <span matListItemTitle>Portal</span>
+                  <span matListItemLine>
+                    <a [routerLink]="['/tenants', tenant()!.id, 'users']">Portal Users</a>
+                  </span>
+                </mat-list-item>
+                <mat-list-item>
                   <span matListItemTitle>Timezone</span>
                   <span matListItemLine>{{ tenant()!.timezone }}</span>
                 </mat-list-item>

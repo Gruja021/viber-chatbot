@@ -27,4 +27,5 @@ export const env = {
   CHATWOOT_WEBHOOK_SECRET: process.env.CHATWOOT_WEBHOOK_SECRET || '',
   CHATWOOT_BASE_URL: optional('CHATWOOT_BASE_URL', 'http://localhost:3000'),
   CORS_ORIGIN: optional('CORS_ORIGIN', 'http://localhost:4200'),
+  JWT_SECRET: required('JWT_SECRET'),
 } as const;
