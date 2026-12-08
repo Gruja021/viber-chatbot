@@ -62,7 +62,7 @@ fi
 if [ "${1:-}" = "--build-admin" ]; then
   echo "--- Building admin dashboard ---"
   cd admin
-  npm ci
+  npm ci --include=dev
   npm run build -- --configuration=production
   cd ..
   echo "Admin dashboard built."
