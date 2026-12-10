@@ -213,7 +213,7 @@ export class PortalEscalationsComponent implements OnInit {
 
   openCreateKBDialog(escalation: Escalation): void {
     const dialogRef = this.dialog.open(CreateKBEntryDialogComponent, {
-      data: { escalationId: escalation.id, question: escalation.reason },
+      data: { escalationId: escalation.id, reason: escalation.reason, userMessage: escalation.user_message || '' },
     });
 
     dialogRef.afterClosed().subscribe((result: CreateKBEntryDialogResult | null) => {

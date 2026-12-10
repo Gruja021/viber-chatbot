@@ -7,7 +7,8 @@ import { MatButtonModule } from '@angular/material/button';
 
 export interface CreateKBEntryDialogData {
   escalationId: string;
-  question: string;
+  reason: string;
+  userMessage: string;
 }
 
 export interface CreateKBEntryDialogResult {
@@ -30,6 +31,14 @@ export interface CreateKBEntryDialogResult {
   template: `
     <h2 mat-dialog-title>Create Knowledge Base Entry</h2>
     <mat-dialog-content>
+      @if (data.userMessage) {
+        <div class="context-box">
+          <strong>User message:</strong> {{ data.userMessage }}
+        </div>
+      }
+      <div class="context-box">
+        <strong>AI escalation reason:</strong> {{ data.reason }}
+      </div>
       <form [formGroup]="form">
         <mat-form-field appearance="outline" class="full-width">
           <mat-label>Question</mat-label>
@@ -69,15 +78,16 @@ export interface CreateKBEntryDialogResult {
   styles: [`
     .full-width { width: 100%; }
     mat-dialog-content { min-width: 400px; }
+    .context-box { margin-bottom: 12px; padding: 8px 12px; background: #f5f5f5; border-radius: 4px; font-size: 13px; color: #555; }
   `],
 })
 export class CreateKBEntryDialogComponent {
   private dialogRef = inject(MatDialogRef<CreateKBEntryDialogComponent>);
-  private data: CreateKBEntryDialogData = inject(MAT_DIALOG_DATA);
+  data: CreateKBEntryDialogData = inject(MAT_DIALOG_DATA);
   private fb = inject(FormBuilder);
 
   form = this.fb.group({
-    question: [this.data.question, [Validators.required, Validators.maxLength(5000)]],
+    question: [this.data.userMessage || '', [Validators.required, Validators.maxLength(5000)]],
     answer: ['', [Validators.required, Validators.maxLength(5000)]],
     keywords: [''],
   });

@@ -16,7 +16,7 @@ describe('CreateKBEntryDialogComponent', () => {
       providers: [
         provideNoopAnimations(),
         { provide: MatDialogRef, useValue: dialogRefSpy },
-        { provide: MAT_DIALOG_DATA, useValue: { escalationId: 'e-1', question: 'What is the return policy?' } },
+        { provide: MAT_DIALOG_DATA, useValue: { escalationId: 'e-1', reason: 'Cannot answer', userMessage: 'What is the return policy?' } },
       ],
     }).compileComponents();
 
@@ -29,8 +29,12 @@ describe('CreateKBEntryDialogComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should pre-fill question from data', () => {
+  it('should pre-fill question from userMessage', () => {
     expect(component.form.get('question')?.value).toBe('What is the return policy?');
+  });
+
+  it('should expose reason from data', () => {
+    expect(component.data.reason).toBe('Cannot answer');
   });
 
   it('should have empty answer initially', () => {

@@ -166,11 +166,11 @@ describe('PortalEscalationsComponent', () => {
     const dialog = fixture.debugElement.injector.get(MatDialog);
     const openSpy = spyOn(dialog, 'open').and.returnValue({ afterClosed: () => of(null) } as any);
 
-    const escalation = { id: 'e-5', reason: 'Cannot find product' } as any;
+    const escalation = { id: 'e-5', reason: 'Cannot find product', user_message: 'Where is product X?' } as any;
     component.openCreateKBDialog(escalation);
 
     expect(openSpy).toHaveBeenCalledWith(jasmine.any(Function), {
-      data: { escalationId: 'e-5', question: 'Cannot find product' },
+      data: { escalationId: 'e-5', reason: 'Cannot find product', userMessage: 'Where is product X?' },
     });
   });
 
@@ -250,6 +250,18 @@ describe('PortalEscalationsComponent', () => {
     });
 
     expect(snackBar.open).toHaveBeenCalledWith('KB entry created and escalation resolved', 'OK', { duration: 3000 });
+  });
+
+  it('should pass empty userMessage when user_message is null', () => {
+    const dialog = fixture.debugElement.injector.get(MatDialog);
+    const openSpy = spyOn(dialog, 'open').and.returnValue({ afterClosed: () => of(null) } as any);
+
+    const escalation = { id: 'e-9', reason: 'Cannot find info', user_message: null } as any;
+    component.openCreateKBDialog(escalation);
+
+    expect(openSpy).toHaveBeenCalledWith(jasmine.any(Function), {
+      data: { escalationId: 'e-9', reason: 'Cannot find info', userMessage: '' },
+    });
   });
 
   it('should handle dialog cancel', () => {
