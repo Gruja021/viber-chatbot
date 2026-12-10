@@ -85,10 +85,17 @@ export const knowledgeBaseRepository = {
 
   async searchRelevant(tenantId: string, query: string, limit: number = 5): Promise<KnowledgeBaseEntry[]> {
     const { rows } = await pool.query<KnowledgeBaseEntry>(
-      `SELECT *, ts_rank(to_tsvector('simple', question || ' ' || answer), plainto_tsquery('simple', $2)) as rank
+      `SELECT *,
+         COALESCE(
+           NULLIF(ts_rank(to_tsvector('simple', question || ' ' || answer), plainto_tsquery('simple', $2)), 0),
+           0.1
+         ) as rank
        FROM knowledge_base
        WHERE tenant_id = $1 AND is_active = true
-         AND to_tsvector('simple', question || ' ' || answer) @@ plainto_tsquery('simple', $2)
+         AND (
+           to_tsvector('simple', question || ' ' || answer) @@ plainto_tsquery('simple', $2)
+           OR EXISTS (SELECT 1 FROM unnest(keywords) kw WHERE POSITION(LOWER(kw) IN LOWER($2)) > 0)
+         )
        ORDER BY rank DESC
        LIMIT $3`,
       [tenantId, query, limit]

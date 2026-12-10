@@ -364,6 +364,26 @@ describe('knowledgeBaseRepository', () => {
       );
     });
 
+    it('includes keyword matching in search query', async () => {
+      (mockPool.query as jest.Mock).mockResolvedValue({ rows: [] });
+
+      await knowledgeBaseRepository.searchRelevant('t-1', 'dostava');
+
+      const query = (mockPool.query as jest.Mock).mock.calls[0][0];
+      expect(query).toContain('unnest(keywords)');
+      expect(query).toContain('POSITION(LOWER(kw) IN LOWER($2))');
+    });
+
+    it('uses COALESCE for fallback rank on keyword-only matches', async () => {
+      (mockPool.query as jest.Mock).mockResolvedValue({ rows: [] });
+
+      await knowledgeBaseRepository.searchRelevant('t-1', 'test');
+
+      const query = (mockPool.query as jest.Mock).mock.calls[0][0];
+      expect(query).toContain('COALESCE');
+      expect(query).toContain('0.1');
+    });
+
     it('respects limit parameter', async () => {
       (mockPool.query as jest.Mock).mockResolvedValue({ rows: [] });
 

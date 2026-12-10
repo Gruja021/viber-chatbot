@@ -294,10 +294,20 @@ export const aiService = {
               content: JSON.stringify(results.length === 1 ? results[0] : results),
             });
 
-            if (totalResults === 0) {
+            if (totalResults === 0 && kbEntries.length > 0) {
+              messages.push({
+                role: 'system',
+                content: 'The database search returned NO results, but check the KNOWLEDGE BASE section in your instructions for relevant answers. Use those if applicable. If nothing in the knowledge base matches either, tell the user you could not find this information and suggest contacting an agent. Do NOT answer from your general knowledge.',
+              });
+            } else if (totalResults === 0) {
               messages.push({
                 role: 'system',
                 content: 'The database search returned NO results. You MUST tell the user you could not find this information and suggest contacting an agent. Do NOT answer from your general knowledge.',
+              });
+            } else if (totalResults > 0 && kbEntries.length > 0) {
+              messages.push({
+                role: 'system',
+                content: 'Answer based on the search results above. Also consider the KNOWLEDGE BASE section in your instructions for additional relevant information. Do NOT add any information from your general knowledge. If the results do not directly answer the user\'s question, tell them you don\'t have that specific information and suggest contacting an agent.',
               });
             } else {
               messages.push({

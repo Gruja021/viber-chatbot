@@ -674,6 +674,170 @@ describe('aiService', () => {
       expect(resultsGuard.content).toContain('Do NOT add any information from your general knowledge');
     });
 
+    it('mentions KB in guard when search returns 0 results but KB entries exist', async () => {
+      mockCreateConnector.mockReturnValue({
+        query: mockQuery,
+        testConnection: jest.fn(),
+      });
+
+      mockKbRepo.searchRelevant.mockResolvedValue([
+        { id: 'kb-1', tenant_id: 't-1', question: 'Delivery info', answer: 'We deliver in 3 days.', keywords: ['dostava'], is_active: true, usage_count: 0, created_at: new Date(), updated_at: new Date() },
+      ]);
+
+      mockCreate.mockResolvedValueOnce({
+        choices: [{
+          message: {
+            content: null,
+            tool_calls: [{
+              id: 'call-1', type: 'function',
+              function: { name: 'search_database', arguments: '{"search_term":"dostava"}' },
+            }],
+          },
+          finish_reason: 'tool_calls',
+        }],
+      });
+
+      mockQuery.mockResolvedValue({
+        success: true, data: [], total_results: 0,
+        source: 'google_sheets', query_description: '',
+      });
+
+      mockCreate.mockResolvedValueOnce({
+        choices: [{ message: { content: 'We deliver in 3 days.' }, finish_reason: 'stop' }],
+      });
+
+      await aiService.generateResponse(makeTenant(), [], 'Koliko traje dostava?');
+
+      const secondCallMessages = mockCreate.mock.calls[1][0].messages;
+      const kbGuard = secondCallMessages.find(
+        (m: any) => m.role === 'system' && m.content.includes('NO results') && m.content.includes('KNOWLEDGE BASE')
+      );
+      expect(kbGuard).toBeDefined();
+      expect(kbGuard.content).toContain('check the KNOWLEDGE BASE section');
+    });
+
+    it('mentions both search results and KB when both are available', async () => {
+      mockCreateConnector.mockReturnValue({
+        query: mockQuery,
+        testConnection: jest.fn(),
+      });
+
+      mockKbRepo.searchRelevant.mockResolvedValue([
+        { id: 'kb-1', tenant_id: 't-1', question: 'FAQ', answer: 'Answer', keywords: [], is_active: true, usage_count: 0, created_at: new Date(), updated_at: new Date() },
+      ]);
+
+      mockCreate.mockResolvedValueOnce({
+        choices: [{
+          message: {
+            content: null,
+            tool_calls: [{
+              id: 'call-1', type: 'function',
+              function: { name: 'search_database', arguments: '{"search_term":"widget"}' },
+            }],
+          },
+          finish_reason: 'tool_calls',
+        }],
+      });
+
+      mockQuery.mockResolvedValue({
+        success: true, data: [{ name: 'Widget A' }], total_results: 1,
+        source: 'google_sheets', query_description: '',
+      });
+
+      mockCreate.mockResolvedValueOnce({
+        choices: [{ message: { content: 'Widget A is available.' }, finish_reason: 'stop' }],
+      });
+
+      await aiService.generateResponse(makeTenant(), [], 'widget');
+
+      const secondCallMessages = mockCreate.mock.calls[1][0].messages;
+      const guard = secondCallMessages.find(
+        (m: any) => m.role === 'system' && m.content.includes('Answer based on the search results')
+      );
+      expect(guard).toBeDefined();
+      expect(guard.content).toContain('KNOWLEDGE BASE');
+    });
+
+    it('does not mention KB in guard when no KB entries and search returns 0 results', async () => {
+      mockCreateConnector.mockReturnValue({
+        query: mockQuery,
+        testConnection: jest.fn(),
+      });
+
+      mockKbRepo.searchRelevant.mockResolvedValue([]);
+
+      mockCreate.mockResolvedValueOnce({
+        choices: [{
+          message: {
+            content: null,
+            tool_calls: [{
+              id: 'call-1', type: 'function',
+              function: { name: 'search_database', arguments: '{"search_term":"xyz"}' },
+            }],
+          },
+          finish_reason: 'tool_calls',
+        }],
+      });
+
+      mockQuery.mockResolvedValue({
+        success: true, data: [], total_results: 0,
+        source: 'google_sheets', query_description: '',
+      });
+
+      mockCreate.mockResolvedValueOnce({
+        choices: [{ message: { content: 'No results.' }, finish_reason: 'stop' }],
+      });
+
+      await aiService.generateResponse(makeTenant(), [], 'xyz');
+
+      const secondCallMessages = mockCreate.mock.calls[1][0].messages;
+      const guard = secondCallMessages.find(
+        (m: any) => m.role === 'system' && m.content.includes('NO results')
+      );
+      expect(guard).toBeDefined();
+      expect(guard.content).not.toContain('KNOWLEDGE BASE');
+    });
+
+    it('does not mention KB in guard when no KB entries and search returns results', async () => {
+      mockCreateConnector.mockReturnValue({
+        query: mockQuery,
+        testConnection: jest.fn(),
+      });
+
+      mockKbRepo.searchRelevant.mockResolvedValue([]);
+
+      mockCreate.mockResolvedValueOnce({
+        choices: [{
+          message: {
+            content: null,
+            tool_calls: [{
+              id: 'call-1', type: 'function',
+              function: { name: 'search_database', arguments: '{"search_term":"widget"}' },
+            }],
+          },
+          finish_reason: 'tool_calls',
+        }],
+      });
+
+      mockQuery.mockResolvedValue({
+        success: true, data: [{ name: 'Widget' }], total_results: 1,
+        source: 'google_sheets', query_description: '',
+      });
+
+      mockCreate.mockResolvedValueOnce({
+        choices: [{ message: { content: 'Widget found.' }, finish_reason: 'stop' }],
+      });
+
+      await aiService.generateResponse(makeTenant(), [], 'widget');
+
+      const secondCallMessages = mockCreate.mock.calls[1][0].messages;
+      const guard = secondCallMessages.find(
+        (m: any) => m.role === 'system' && m.content.includes('Answer ONLY based on the search results')
+      );
+      expect(guard).toBeDefined();
+      expect(guard.content).not.toContain('KNOWLEDGE BASE');
+    });
+
     it('sets usedDatabaseSearch=false when no database search is used', async () => {
       mockCreate.mockResolvedValue({
         choices: [{ message: { content: 'Simple reply' }, finish_reason: 'stop' }],
