@@ -112,6 +112,14 @@ describe('escalationService', () => {
       expect(mockRepo.findByTenantId).toHaveBeenCalledWith('t-1', { resolved: true, limit: 10, offset: 20 });
     });
 
+    it('passes types filter to repository', async () => {
+      mockRepo.findByTenantId.mockResolvedValue([]);
+
+      await escalationService.getEscalations('t-1', { types: ['ai_escalation', 'off_hours'] });
+
+      expect(mockRepo.findByTenantId).toHaveBeenCalledWith('t-1', { types: ['ai_escalation', 'off_hours'] });
+    });
+
     it('defaults to empty options when none provided', async () => {
       mockRepo.findByTenantId.mockResolvedValue([]);
 

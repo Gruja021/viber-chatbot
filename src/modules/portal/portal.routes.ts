@@ -8,7 +8,11 @@ import { knowledgeBaseRepository } from '../knowledge-base/knowledge-base.reposi
 import { analyticsService } from '../analytics/analytics.service';
 import { tenantAuth } from '../../middleware/tenant-auth';
 import { loginRateLimiter } from '../../middleware/rate-limiter';
+import { EscalationType } from '../escalation/escalation.types';
 import { AnalyticsPeriod } from '../analytics/analytics.types';
+
+const VALID_ESCALATION_TYPES: EscalationType[] = ['ai_escalation', 'credit_limit', 'handover_keyword', 'off_hours'];
+const MAX_KB_FIELD_LENGTH = 5000;
 
 const router = Router();
 
@@ -89,7 +93,18 @@ router.get('/escalations', async (req: Request, res: Response, next: NextFunctio
       return;
     }
 
-    const escalations = await escalationService.getEscalations(tenantId, { resolved, limit, offset });
+    let types: EscalationType[] | undefined;
+    if (req.query.types) {
+      const raw = (req.query.types as string).split(',').map(t => t.trim()).filter(Boolean);
+      const invalid = raw.filter(t => !VALID_ESCALATION_TYPES.includes(t as EscalationType));
+      if (invalid.length > 0) {
+        res.status(400).json({ error: `Invalid escalation type(s): ${invalid.join(', ')}` });
+        return;
+      }
+      types = raw as EscalationType[];
+    }
+
+    const escalations = await escalationService.getEscalations(tenantId, { resolved, limit, offset, types });
     res.json(escalations);
   } catch (err) {
     next(err);
@@ -155,6 +170,10 @@ router.post('/knowledge-base', async (req: Request, res: Response, next: NextFun
       res.status(400).json({ error: 'question and answer are required' });
       return;
     }
+    if (question.length > MAX_KB_FIELD_LENGTH || answer.length > MAX_KB_FIELD_LENGTH) {
+      res.status(400).json({ error: `question and answer must be at most ${MAX_KB_FIELD_LENGTH} characters` });
+      return;
+    }
     const entry = await knowledgeBaseService.createEntry(req.tenantAuth!.tenantId, req.body);
     res.status(201).json(entry);
   } catch (err) {
@@ -167,6 +186,10 @@ router.post('/knowledge-base/from-escalation', async (req: Request, res: Respons
     const { escalation_id, question, answer } = req.body;
     if (!escalation_id || !question || !answer) {
       res.status(400).json({ error: 'escalation_id, question, and answer are required' });
+      return;
+    }
+    if (question.length > MAX_KB_FIELD_LENGTH || answer.length > MAX_KB_FIELD_LENGTH) {
+      res.status(400).json({ error: `question and answer must be at most ${MAX_KB_FIELD_LENGTH} characters` });
       return;
     }
 
@@ -189,6 +212,13 @@ router.put('/knowledge-base/:kbId', async (req: Request, res: Response, next: Ne
     const existing = await knowledgeBaseRepository.findById(req.params.kbId as string);
     if (!existing || existing.tenant_id !== req.tenantAuth!.tenantId) {
       res.status(404).json({ error: 'Knowledge base entry not found' });
+      return;
+    }
+
+    const { question, answer } = req.body;
+    if ((question !== undefined && question.length > MAX_KB_FIELD_LENGTH) ||
+        (answer !== undefined && answer.length > MAX_KB_FIELD_LENGTH)) {
+      res.status(400).json({ error: `question and answer must be at most ${MAX_KB_FIELD_LENGTH} characters` });
       return;
     }
 

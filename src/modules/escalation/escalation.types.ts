@@ -21,6 +21,13 @@ export interface CreateEscalationInput {
   user_message?: string;
 }
 
+export interface EscalationQueryOptions {
+  resolved?: boolean;
+  limit?: number;
+  offset?: number;
+  types?: EscalationType[];
+}
+
 export interface EscalationStats {
   total: number;
   unresolved: number;

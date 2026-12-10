@@ -67,6 +67,14 @@ describe('portal.routes', () => {
       expect(res.status).toBe(401);
     });
 
+    it('returns 400 for password too long', async () => {
+      const res = await request(app).post('/api/portal/login').send({
+        slug: 'test', email: 'a@b.com', password: 'x'.repeat(129),
+      });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('Password too long');
+    });
+
     it('returns token on successful login', async () => {
       mockTenantService.getBySlug.mockResolvedValue({ id: 't-1', slug: 'test', firm_name: 'Test' } as any);
       mockTenantUserService.authenticate.mockResolvedValue({
@@ -159,6 +167,64 @@ describe('portal.routes', () => {
 
       expect(res.status).toBe(400);
     });
+
+    it('passes types filter', async () => {
+      mockEscalationService.getEscalations.mockResolvedValue([]);
+
+      await request(app)
+        .get('/api/portal/escalations?types=ai_escalation,off_hours')
+        .set('Authorization', TENANT_TOKEN);
+
+      expect(mockEscalationService.getEscalations).toHaveBeenCalledWith('t-1', expect.objectContaining({
+        types: ['ai_escalation', 'off_hours'],
+      }));
+    });
+
+    it('returns 400 for invalid escalation type', async () => {
+      const res = await request(app)
+        .get('/api/portal/escalations?types=ai_escalation,invalid_type')
+        .set('Authorization', TENANT_TOKEN);
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('invalid_type');
+    });
+
+    it('passes single type filter', async () => {
+      mockEscalationService.getEscalations.mockResolvedValue([]);
+
+      await request(app)
+        .get('/api/portal/escalations?types=handover_keyword')
+        .set('Authorization', TENANT_TOKEN);
+
+      expect(mockEscalationService.getEscalations).toHaveBeenCalledWith('t-1', expect.objectContaining({
+        types: ['handover_keyword'],
+      }));
+    });
+
+    it('combines types with resolved filter', async () => {
+      mockEscalationService.getEscalations.mockResolvedValue([]);
+
+      await request(app)
+        .get('/api/portal/escalations?types=ai_escalation,off_hours&resolved=false')
+        .set('Authorization', TENANT_TOKEN);
+
+      expect(mockEscalationService.getEscalations).toHaveBeenCalledWith('t-1', expect.objectContaining({
+        types: ['ai_escalation', 'off_hours'],
+        resolved: false,
+      }));
+    });
+
+    it('passes undefined types when not provided', async () => {
+      mockEscalationService.getEscalations.mockResolvedValue([]);
+
+      await request(app)
+        .get('/api/portal/escalations')
+        .set('Authorization', TENANT_TOKEN);
+
+      expect(mockEscalationService.getEscalations).toHaveBeenCalledWith('t-1', expect.objectContaining({
+        types: undefined,
+      }));
+    });
   });
 
   describe('GET /api/portal/escalations/stats', () => {
@@ -249,6 +315,25 @@ describe('portal.routes', () => {
       expect(res.status).toBe(400);
     });
 
+    it('returns 400 when question exceeds 5000 characters', async () => {
+      const res = await request(app)
+        .post('/api/portal/knowledge-base')
+        .set('Authorization', TENANT_TOKEN)
+        .send({ question: 'x'.repeat(5001), answer: 'A' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('5000');
+    });
+
+    it('returns 400 when answer exceeds 5000 characters', async () => {
+      const res = await request(app)
+        .post('/api/portal/knowledge-base')
+        .set('Authorization', TENANT_TOKEN)
+        .send({ question: 'Q', answer: 'x'.repeat(5001) });
+
+      expect(res.status).toBe(400);
+    });
+
     it('creates KB entry', async () => {
       mockKBService.createEntry.mockResolvedValue({ id: 'kb-1', question: 'Q', answer: 'A' } as any);
 
@@ -291,6 +376,16 @@ describe('portal.routes', () => {
         .send({ escalation_id: 'e-999', question: 'Q', answer: 'A' });
 
       expect(res.status).toBe(404);
+    });
+
+    it('returns 400 when question exceeds 5000 characters', async () => {
+      const res = await request(app)
+        .post('/api/portal/knowledge-base/from-escalation')
+        .set('Authorization', TENANT_TOKEN)
+        .send({ escalation_id: 'e-1', question: 'x'.repeat(5001), answer: 'A' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('5000');
     });
 
     it('creates KB entry from escalation', async () => {
@@ -362,6 +457,18 @@ describe('portal.routes', () => {
         .send({ answer: 'Updated' });
 
       expect(res.status).toBe(404);
+    });
+
+    it('returns 400 when question exceeds 5000 characters on update', async () => {
+      mockKBRepo.findById.mockResolvedValue({ id: 'kb-1', tenant_id: 't-1' } as any);
+
+      const res = await request(app)
+        .put('/api/portal/knowledge-base/kb-1')
+        .set('Authorization', TENANT_TOKEN)
+        .send({ question: 'x'.repeat(5001) });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('5000');
     });
 
     it('updates KB entry', async () => {

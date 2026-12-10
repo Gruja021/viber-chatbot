@@ -1,5 +1,5 @@
 import { pool } from '../../config/database';
-import { Escalation, CreateEscalationInput, EscalationStats, EscalationType } from './escalation.types';
+import { Escalation, CreateEscalationInput, EscalationStats, EscalationType, EscalationQueryOptions } from './escalation.types';
 
 export const escalationRepository = {
   async create(input: CreateEscalationInput): Promise<Escalation> {
@@ -14,7 +14,7 @@ export const escalationRepository = {
 
   async findByTenantId(
     tenantId: string,
-    options: { resolved?: boolean; limit?: number; offset?: number } = {}
+    options: EscalationQueryOptions = {}
   ): Promise<Escalation[]> {
     const conditions = ['tenant_id = $1'];
     const values: unknown[] = [tenantId];
@@ -23,6 +23,11 @@ export const escalationRepository = {
     if (options.resolved !== undefined) {
       conditions.push(`resolved = $${idx++}`);
       values.push(options.resolved);
+    }
+
+    if (options.types && options.types.length > 0) {
+      conditions.push(`escalation_type = ANY($${idx++})`);
+      values.push(options.types);
     }
 
     const limit = options.limit || 50;

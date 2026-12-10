@@ -1,6 +1,6 @@
 import { logger } from '../../config/logger';
 import { escalationRepository } from './escalation.repository';
-import { Escalation, CreateEscalationInput, EscalationStats } from './escalation.types';
+import { Escalation, CreateEscalationInput, EscalationStats, EscalationQueryOptions } from './escalation.types';
 
 export const escalationService = {
   async logEscalation(input: CreateEscalationInput): Promise<Escalation> {
@@ -14,7 +14,7 @@ export const escalationService = {
 
   async getEscalations(
     tenantId: string,
-    options: { resolved?: boolean; limit?: number; offset?: number } = {}
+    options: EscalationQueryOptions = {}
   ): Promise<Escalation[]> {
     return escalationRepository.findByTenantId(tenantId, options);
   },

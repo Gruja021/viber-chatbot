@@ -1,5 +1,4 @@
 import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import { MatCardModule } from '@angular/material/card';
@@ -20,7 +19,6 @@ import { KBEntry } from '../../core/models/tenant.model';
   selector: 'app-portal-knowledge-base',
   standalone: true,
   imports: [
-    RouterLink,
     ReactiveFormsModule,
     DatePipe,
     MatCardModule,
@@ -56,6 +54,10 @@ import { KBEntry } from '../../core/models/tenant.model';
               @if (form.get('question')?.hasError('required')) {
                 <mat-error>Question is required</mat-error>
               }
+              @if (form.get('question')?.hasError('maxlength')) {
+                <mat-error>Question must be at most 5000 characters</mat-error>
+              }
+              <mat-hint align="end">{{ form.get('question')?.value?.length || 0 }} / 5000</mat-hint>
             </mat-form-field>
 
             <mat-form-field appearance="outline" class="full-width">
@@ -65,6 +67,10 @@ import { KBEntry } from '../../core/models/tenant.model';
               @if (form.get('answer')?.hasError('required')) {
                 <mat-error>Answer is required</mat-error>
               }
+              @if (form.get('answer')?.hasError('maxlength')) {
+                <mat-error>Answer must be at most 5000 characters</mat-error>
+              }
+              <mat-hint align="end">{{ form.get('answer')?.value?.length || 0 }} / 5000</mat-hint>
             </mat-form-field>
 
             <mat-form-field appearance="outline" class="full-width">
@@ -174,7 +180,6 @@ import { KBEntry } from '../../core/models/tenant.model';
   `],
 })
 export class PortalKnowledgeBaseComponent implements OnInit, OnDestroy {
-  private route = inject(ActivatedRoute);
   private kbService = inject(PortalKnowledgeBaseService);
   private fb = inject(FormBuilder);
   private snackBar = inject(MatSnackBar);
@@ -187,12 +192,11 @@ export class PortalKnowledgeBaseComponent implements OnInit, OnDestroy {
   displayedColumns = ['question', 'answer', 'keywords', 'is_active', 'usage_count', 'actions'];
 
   form: FormGroup = this.fb.group({
-    question: ['', Validators.required],
-    answer: ['', Validators.required],
+    question: ['', [Validators.required, Validators.maxLength(5000)]],
+    answer: ['', [Validators.required, Validators.maxLength(5000)]],
     keywords: [''],
   });
 
-  private fromEscalationId: string | null = null;
   private searchTimeout: ReturnType<typeof setTimeout> | null = null;
 
   ngOnDestroy(): void {
@@ -200,11 +204,6 @@ export class PortalKnowledgeBaseComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    const qp = this.route.snapshot.queryParamMap;
-    if (qp.get('fromEscalation')) {
-      this.fromEscalationId = qp.get('fromEscalation');
-      this.form.patchValue({ question: qp.get('question') || '' });
-    }
     this.loadEntries();
   }
 
@@ -238,20 +237,6 @@ export class PortalKnowledgeBaseComponent implements OnInit, OnDestroy {
         error: () => {
           this.saving.set(false);
           this.snackBar.open('Failed to update entry', 'OK', { duration: 3000 });
-        },
-      });
-    } else if (this.fromEscalationId) {
-      this.kbService.createFromEscalation(this.fromEscalationId, input).subscribe({
-        next: (entry) => {
-          this.entries.update(list => [entry, ...list]);
-          this.fromEscalationId = null;
-          this.resetForm();
-          this.saving.set(false);
-          this.snackBar.open('Entry created from escalation', 'OK', { duration: 3000 });
-        },
-        error: () => {
-          this.saving.set(false);
-          this.snackBar.open('Failed to create entry', 'OK', { duration: 3000 });
         },
       });
     } else {

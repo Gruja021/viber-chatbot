@@ -45,10 +45,46 @@ describe('PortalEscalationService', () => {
     req.flush({ total: 5, unresolved: 2, by_type: [], top_reasons: [] });
   });
 
+  it('should pass types as comma-separated param', () => {
+    service.getEscalations({ types: ['ai_escalation', 'off_hours'] }).subscribe();
+    const req = httpTesting.expectOne('/api/portal/escalations?types=ai_escalation,off_hours');
+    expect(req.request.method).toBe('GET');
+    req.flush([]);
+  });
+
+  it('should combine types with resolved param', () => {
+    service.getEscalations({ resolved: false, types: ['ai_escalation', 'off_hours'] }).subscribe();
+    const req = httpTesting.expectOne('/api/portal/escalations?resolved=false&types=ai_escalation,off_hours');
+    expect(req.request.method).toBe('GET');
+    req.flush([]);
+  });
+
+  it('should not include types param when empty', () => {
+    service.getEscalations({ types: [] }).subscribe();
+    const req = httpTesting.expectOne('/api/portal/escalations');
+    expect(req.request.method).toBe('GET');
+    req.flush([]);
+  });
+
+  it('should pass limit and offset params', () => {
+    service.getEscalations({ limit: 10, offset: 20 }).subscribe();
+    const req = httpTesting.expectOne('/api/portal/escalations?limit=10&offset=20');
+    expect(req.request.method).toBe('GET');
+    req.flush([]);
+  });
+
   it('should PATCH /api/portal/escalations/:id', () => {
     service.markResolved('e-1').subscribe();
     const req = httpTesting.expectOne('/api/portal/escalations/e-1');
     expect(req.request.method).toBe('PATCH');
+    req.flush({ id: 'e-1', resolved: true });
+  });
+
+  it('should PATCH with knowledge_base_entry_id in body', () => {
+    service.markResolved('e-1', 'kb-99').subscribe();
+    const req = httpTesting.expectOne('/api/portal/escalations/e-1');
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ knowledge_base_entry_id: 'kb-99' });
     req.flush({ id: 'e-1', resolved: true });
   });
 });

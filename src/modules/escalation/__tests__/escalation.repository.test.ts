@@ -212,6 +212,67 @@ describe('escalationRepository', () => {
       expect(query).toContain('ORDER BY created_at DESC');
     });
 
+    it('filters by types array', async () => {
+      (mockPool.query as jest.Mock).mockResolvedValue({ rows: [] });
+
+      await escalationRepository.findByTenantId('t-1', { types: ['ai_escalation', 'off_hours'] });
+
+      const query = (mockPool.query as jest.Mock).mock.calls[0][0];
+      expect(query).toContain('escalation_type = ANY($2)');
+      expect(mockPool.query).toHaveBeenCalledWith(
+        expect.any(String),
+        ['t-1', ['ai_escalation', 'off_hours'], 50, 0]
+      );
+    });
+
+    it('combines resolved filter with types filter', async () => {
+      (mockPool.query as jest.Mock).mockResolvedValue({ rows: [] });
+
+      await escalationRepository.findByTenantId('t-1', { resolved: false, types: ['ai_escalation'] });
+
+      const query = (mockPool.query as jest.Mock).mock.calls[0][0];
+      expect(query).toContain('resolved = $2');
+      expect(query).toContain('escalation_type = ANY($3)');
+      expect(mockPool.query).toHaveBeenCalledWith(
+        expect.any(String),
+        ['t-1', false, ['ai_escalation'], 50, 0]
+      );
+    });
+
+    it('combines resolved, types, and custom pagination with correct param indices', async () => {
+      (mockPool.query as jest.Mock).mockResolvedValue({ rows: [] });
+
+      await escalationRepository.findByTenantId('t-1', {
+        resolved: false,
+        types: ['ai_escalation', 'off_hours'],
+        limit: 25,
+        offset: 50,
+      });
+
+      const query = (mockPool.query as jest.Mock).mock.calls[0][0];
+      expect(query).toContain('resolved = $2');
+      expect(query).toContain('escalation_type = ANY($3)');
+      expect(query).toContain('LIMIT $4');
+      expect(query).toContain('OFFSET $5');
+      expect(mockPool.query).toHaveBeenCalledWith(
+        expect.any(String),
+        ['t-1', false, ['ai_escalation', 'off_hours'], 25, 50]
+      );
+    });
+
+    it('ignores empty types array', async () => {
+      (mockPool.query as jest.Mock).mockResolvedValue({ rows: [] });
+
+      await escalationRepository.findByTenantId('t-1', { types: [] });
+
+      const query = (mockPool.query as jest.Mock).mock.calls[0][0];
+      expect(query).not.toContain('escalation_type');
+      expect(mockPool.query).toHaveBeenCalledWith(
+        expect.any(String),
+        ['t-1', 50, 0]
+      );
+    });
+
     it('propagates database errors', async () => {
       (mockPool.query as jest.Mock).mockRejectedValue(new Error('timeout'));
 

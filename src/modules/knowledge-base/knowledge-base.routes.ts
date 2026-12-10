@@ -4,6 +4,8 @@ import { knowledgeBaseRepository } from './knowledge-base.repository';
 import { tenantService } from '../tenant/tenant.service';
 import { adminAuth } from '../../middleware/admin-auth';
 
+const MAX_FIELD_LENGTH = 5000;
+
 const router = Router({ mergeParams: true });
 
 router.use(adminAuth);
@@ -47,6 +49,10 @@ router.post('/', async (req: Request, res: Response, next: NextFunction) => {
       res.status(400).json({ error: 'question and answer are required' });
       return;
     }
+    if (question.length > MAX_FIELD_LENGTH || answer.length > MAX_FIELD_LENGTH) {
+      res.status(400).json({ error: `question and answer must be at most ${MAX_FIELD_LENGTH} characters` });
+      return;
+    }
 
     const entry = await knowledgeBaseService.createEntry(req.params.id as string, req.body);
     res.status(201).json(entry);
@@ -63,6 +69,10 @@ router.post('/from-escalation', async (req: Request, res: Response, next: NextFu
       res.status(400).json({ error: 'escalation_id, question, and answer are required' });
       return;
     }
+    if (question.length > MAX_FIELD_LENGTH || answer.length > MAX_FIELD_LENGTH) {
+      res.status(400).json({ error: `question and answer must be at most ${MAX_FIELD_LENGTH} characters` });
+      return;
+    }
 
     const entry = await knowledgeBaseService.createFromEscalation(req.params.id as string, escalation_id, req.body);
     res.status(201).json(entry);
@@ -77,6 +87,13 @@ router.put('/:kbId', async (req: Request, res: Response, next: NextFunction) => 
     const existing = await knowledgeBaseRepository.findById(req.params.kbId as string);
     if (!existing || existing.tenant_id !== req.params.id as string) {
       res.status(404).json({ error: 'Knowledge base entry not found' });
+      return;
+    }
+
+    const { question, answer } = req.body;
+    if ((question !== undefined && question.length > MAX_FIELD_LENGTH) ||
+        (answer !== undefined && answer.length > MAX_FIELD_LENGTH)) {
+      res.status(400).json({ error: `question and answer must be at most ${MAX_FIELD_LENGTH} characters` });
       return;
     }
 

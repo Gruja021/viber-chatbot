@@ -4,6 +4,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatDialog } from '@angular/material/dialog';
+import { of } from 'rxjs';
 import { PortalEscalationsComponent } from './portal-escalations.component';
 import { AuthService } from '../../core/services/auth.service';
 
@@ -34,8 +36,8 @@ describe('PortalEscalationsComponent', () => {
     component = fixture.componentInstance;
     fixture.detectChanges();
 
-    // Flush initial requests
-    httpTesting.expectOne('/api/portal/escalations').flush([]);
+    // Flush initial requests (default types filter applied)
+    httpTesting.expectOne('/api/portal/escalations?types=ai_escalation,off_hours').flush([]);
     httpTesting.expectOne('/api/portal/escalations/stats').flush({
       total: 5, unresolved: 2, by_type: [], top_reasons: [],
     });
@@ -64,9 +66,200 @@ describe('PortalEscalationsComponent', () => {
     expect(component.formatType('credit_limit')).toBe('Credit Limit');
   });
 
-  it('should change filter and reload', () => {
+  it('should change filter to unresolved and reload with default types', () => {
     component.setFilter('unresolved');
     expect(component.filter()).toBe('unresolved');
+    httpTesting.expectOne('/api/portal/escalations?resolved=false&types=ai_escalation,off_hours').flush([]);
+  });
+
+  it('should change filter to resolved and reload with default types', () => {
+    component.setFilter('resolved');
+    expect(component.filter()).toBe('resolved');
+    httpTesting.expectOne('/api/portal/escalations?resolved=true&types=ai_escalation,off_hours').flush([]);
+  });
+
+  it('should default to showAllTypes false', () => {
+    expect(component.showAllTypes()).toBeFalse();
+  });
+
+  it('should toggle showAllTypes and reload without types filter', () => {
+    component.toggleShowAllTypes();
+    expect(component.showAllTypes()).toBeTrue();
+    httpTesting.expectOne('/api/portal/escalations').flush([]);
+  });
+
+  it('should combine showAllTypes with unresolved filter', () => {
+    component.toggleShowAllTypes(); // show all
+    httpTesting.expectOne('/api/portal/escalations').flush([]);
+
+    component.setFilter('unresolved');
     httpTesting.expectOne('/api/portal/escalations?resolved=false').flush([]);
+  });
+
+  it('should toggle showAllTypes back and reload with types filter', () => {
+    component.toggleShowAllTypes(); // true
+    httpTesting.expectOne('/api/portal/escalations').flush([]);
+
+    component.toggleShowAllTypes(); // false again
+    httpTesting.expectOne('/api/portal/escalations?types=ai_escalation,off_hours').flush([]);
+  });
+
+  it('should open dialog and handle KB entry creation', () => {
+    const dialog = fixture.debugElement.injector.get(MatDialog);
+    const mockResult = {
+      escalationId: 'e-1',
+      question: 'Q',
+      answer: 'A',
+      keywords: ['test'],
+    };
+    spyOn(dialog, 'open').and.returnValue({ afterClosed: () => of(mockResult) } as any);
+
+    const escalation = { id: 'e-1', reason: 'Cannot answer', resolved: false } as any;
+    component.openCreateKBDialog(escalation);
+
+    // KB creation request
+    const kbReq = httpTesting.expectOne('/api/portal/knowledge-base/from-escalation');
+    expect(kbReq.request.method).toBe('POST');
+    kbReq.flush({ id: 'kb-1', question: 'Q', answer: 'A' });
+
+    // Mark resolved request
+    const resolveReq = httpTesting.expectOne('/api/portal/escalations/e-1');
+    expect(resolveReq.request.method).toBe('PATCH');
+    resolveReq.flush({ id: 'e-1', resolved: true });
+
+    // Stats reload
+    httpTesting.expectOne('/api/portal/escalations/stats').flush({
+      total: 5, unresolved: 1, by_type: [], top_reasons: [],
+    });
+  });
+
+  it('should resolve escalation and reload stats', () => {
+    const escalation = { id: 'e-2', resolved: false } as any;
+    component.escalations.set([escalation]);
+
+    component.resolve(escalation);
+
+    const req = httpTesting.expectOne('/api/portal/escalations/e-2');
+    expect(req.request.method).toBe('PATCH');
+    req.flush({ id: 'e-2', resolved: true });
+
+    httpTesting.expectOne('/api/portal/escalations/stats').flush({
+      total: 5, unresolved: 1, by_type: [], top_reasons: [],
+    });
+
+    expect(component.escalations().find(e => e.id === 'e-2')?.resolved).toBeTrue();
+  });
+
+  it('should show snackbar on resolve error', () => {
+    const snackBar = fixture.debugElement.injector.get(MatSnackBar);
+    spyOn(snackBar, 'open');
+
+    const escalation = { id: 'e-3', resolved: false } as any;
+    component.resolve(escalation);
+
+    httpTesting.expectOne('/api/portal/escalations/e-3').flush('error', { status: 500, statusText: 'Server Error' });
+
+    expect(snackBar.open).toHaveBeenCalledWith('Failed to resolve escalation', 'OK', { duration: 3000 });
+  });
+
+  it('should pass correct data to dialog', () => {
+    const dialog = fixture.debugElement.injector.get(MatDialog);
+    const openSpy = spyOn(dialog, 'open').and.returnValue({ afterClosed: () => of(null) } as any);
+
+    const escalation = { id: 'e-5', reason: 'Cannot find product' } as any;
+    component.openCreateKBDialog(escalation);
+
+    expect(openSpy).toHaveBeenCalledWith(jasmine.any(Function), {
+      data: { escalationId: 'e-5', question: 'Cannot find product' },
+    });
+  });
+
+  it('should show snackbar when KB creation fails in dialog flow', () => {
+    const dialog = fixture.debugElement.injector.get(MatDialog);
+    const snackBar = fixture.debugElement.injector.get(MatSnackBar);
+    spyOn(snackBar, 'open');
+
+    const mockResult = { escalationId: 'e-4', question: 'Q', answer: 'A', keywords: [] };
+    spyOn(dialog, 'open').and.returnValue({ afterClosed: () => of(mockResult) } as any);
+
+    component.openCreateKBDialog({ id: 'e-4', reason: 'Q' } as any);
+
+    httpTesting.expectOne('/api/portal/knowledge-base/from-escalation').flush('error', { status: 500, statusText: 'Server Error' });
+
+    expect(snackBar.open).toHaveBeenCalledWith('Failed to create KB entry', 'OK', { duration: 3000 });
+  });
+
+  it('should show snackbar when resolve fails after KB creation in dialog flow', () => {
+    const dialog = fixture.debugElement.injector.get(MatDialog);
+    const snackBar = fixture.debugElement.injector.get(MatSnackBar);
+    spyOn(snackBar, 'open');
+
+    const mockResult = { escalationId: 'e-6', question: 'Q', answer: 'A', keywords: [] };
+    spyOn(dialog, 'open').and.returnValue({ afterClosed: () => of(mockResult) } as any);
+
+    component.openCreateKBDialog({ id: 'e-6', reason: 'Q' } as any);
+
+    httpTesting.expectOne('/api/portal/knowledge-base/from-escalation').flush({ id: 'kb-1' });
+    httpTesting.expectOne('/api/portal/escalations/e-6').flush('error', { status: 500, statusText: 'Server Error' });
+
+    expect(snackBar.open).toHaveBeenCalledWith('KB entry created but failed to resolve escalation', 'OK', { duration: 3000 });
+  });
+
+  it('should show snackbar on loadEscalations error', () => {
+    const snackBar = fixture.debugElement.injector.get(MatSnackBar);
+    spyOn(snackBar, 'open');
+
+    component.setFilter('unresolved');
+    httpTesting.expectOne('/api/portal/escalations?resolved=false&types=ai_escalation,off_hours')
+      .flush('error', { status: 500, statusText: 'Server Error' });
+
+    expect(component.loading()).toBeFalse();
+    expect(snackBar.open).toHaveBeenCalledWith('Failed to load escalations', 'OK', { duration: 3000 });
+  });
+
+  it('should show success snackbar on resolve', () => {
+    const snackBar = fixture.debugElement.injector.get(MatSnackBar);
+    spyOn(snackBar, 'open');
+
+    const escalation = { id: 'e-10', resolved: false } as any;
+    component.escalations.set([escalation]);
+    component.resolve(escalation);
+
+    httpTesting.expectOne('/api/portal/escalations/e-10').flush({ id: 'e-10', resolved: true });
+    httpTesting.expectOne('/api/portal/escalations/stats').flush({
+      total: 5, unresolved: 1, by_type: [], top_reasons: [],
+    });
+
+    expect(snackBar.open).toHaveBeenCalledWith('Escalation resolved', 'OK', { duration: 3000 });
+  });
+
+  it('should show success snackbar on dialog KB creation', () => {
+    const dialog = fixture.debugElement.injector.get(MatDialog);
+    const snackBar = fixture.debugElement.injector.get(MatSnackBar);
+    spyOn(snackBar, 'open');
+
+    const mockResult = { escalationId: 'e-11', question: 'Q', answer: 'A', keywords: [] };
+    spyOn(dialog, 'open').and.returnValue({ afterClosed: () => of(mockResult) } as any);
+
+    component.openCreateKBDialog({ id: 'e-11', reason: 'Q' } as any);
+
+    httpTesting.expectOne('/api/portal/knowledge-base/from-escalation').flush({ id: 'kb-1' });
+    httpTesting.expectOne('/api/portal/escalations/e-11').flush({ id: 'e-11', resolved: true });
+    httpTesting.expectOne('/api/portal/escalations/stats').flush({
+      total: 5, unresolved: 1, by_type: [], top_reasons: [],
+    });
+
+    expect(snackBar.open).toHaveBeenCalledWith('KB entry created and escalation resolved', 'OK', { duration: 3000 });
+  });
+
+  it('should handle dialog cancel', () => {
+    const dialog = fixture.debugElement.injector.get(MatDialog);
+    spyOn(dialog, 'open').and.returnValue({ afterClosed: () => of(null) } as any);
+
+    const escalation = { id: 'e-1', reason: 'Cannot answer', resolved: false } as any;
+    component.openCreateKBDialog(escalation);
+
+    // No HTTP requests should be made after cancel
+    httpTesting.expectNone('/api/portal/knowledge-base/from-escalation');
   });
 });

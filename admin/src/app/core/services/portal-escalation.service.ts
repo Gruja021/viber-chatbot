@@ -9,11 +9,12 @@ export class PortalEscalationService {
   private http = inject(HttpClient);
   private baseUrl = environment.apiUrl;
 
-  getEscalations(options: { resolved?: boolean; limit?: number; offset?: number } = {}): Observable<Escalation[]> {
+  getEscalations(options: { resolved?: boolean; limit?: number; offset?: number; types?: string[] } = {}): Observable<Escalation[]> {
     const params: Record<string, string> = {};
     if (options.resolved !== undefined) params['resolved'] = String(options.resolved);
     if (options.limit !== undefined) params['limit'] = String(options.limit);
     if (options.offset !== undefined) params['offset'] = String(options.offset);
+    if (options.types && options.types.length > 0) params['types'] = options.types.join(',');
     return this.http.get<Escalation[]>(`${this.baseUrl}/api/portal/escalations`, { params });
   }
 

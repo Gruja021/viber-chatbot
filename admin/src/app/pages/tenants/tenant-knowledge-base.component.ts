@@ -59,6 +59,10 @@ import { KBEntry } from '../../core/models/tenant.model';
               @if (form.get('question')?.hasError('required')) {
                 <mat-error>Question is required</mat-error>
               }
+              @if (form.get('question')?.hasError('maxlength')) {
+                <mat-error>Question must be at most 5000 characters</mat-error>
+              }
+              <mat-hint align="end">{{ form.get('question')?.value?.length || 0 }} / 5000</mat-hint>
             </mat-form-field>
 
             <mat-form-field appearance="outline" class="full-width">
@@ -68,6 +72,10 @@ import { KBEntry } from '../../core/models/tenant.model';
               @if (form.get('answer')?.hasError('required')) {
                 <mat-error>Answer is required</mat-error>
               }
+              @if (form.get('answer')?.hasError('maxlength')) {
+                <mat-error>Answer must be at most 5000 characters</mat-error>
+              }
+              <mat-hint align="end">{{ form.get('answer')?.value?.length || 0 }} / 5000</mat-hint>
             </mat-form-field>
 
             <mat-form-field appearance="outline" class="full-width">
@@ -191,8 +199,8 @@ export class TenantKnowledgeBaseComponent implements OnInit {
   displayedColumns = ['question', 'answer', 'keywords', 'is_active', 'usage_count', 'actions'];
 
   form: FormGroup = this.fb.group({
-    question: ['', Validators.required],
-    answer: ['', Validators.required],
+    question: ['', [Validators.required, Validators.maxLength(5000)]],
+    answer: ['', [Validators.required, Validators.maxLength(5000)]],
     keywords: [''],
   });
 

@@ -1,5 +1,4 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
@@ -9,16 +8,19 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { PortalNavbarComponent } from '../../shared/components/portal-navbar.component';
 import { PortalEscalationService } from '../../core/services/portal-escalation.service';
+import { PortalKnowledgeBaseService } from '../../core/services/portal-knowledge-base.service';
 import { Escalation, EscalationStats } from '../../core/models/tenant.model';
 import { formatEscalationType } from '../../shared/utils/format-escalation-type';
+import { CreateKBEntryDialogComponent, CreateKBEntryDialogResult } from './create-kb-entry-dialog.component';
 
 @Component({
   selector: 'app-portal-escalations',
   standalone: true,
   imports: [
-    RouterLink,
     DatePipe,
     MatCardModule,
     MatButtonModule,
@@ -28,6 +30,8 @@ import { formatEscalationType } from '../../shared/utils/format-escalation-type'
     MatProgressSpinnerModule,
     MatSnackBarModule,
     MatButtonToggleModule,
+    MatCheckboxModule,
+    MatDialogModule,
     PortalNavbarComponent,
   ],
   template: `
@@ -62,11 +66,16 @@ import { formatEscalationType } from '../../shared/utils/format-escalation-type'
         </div>
       }
 
-      <mat-button-toggle-group [value]="filter()" (change)="setFilter($event.value)">
-        <mat-button-toggle value="all">All</mat-button-toggle>
-        <mat-button-toggle value="unresolved">Unresolved</mat-button-toggle>
-        <mat-button-toggle value="resolved">Resolved</mat-button-toggle>
-      </mat-button-toggle-group>
+      <div class="filter-row">
+        <mat-button-toggle-group [value]="filter()" (change)="setFilter($event.value)">
+          <mat-button-toggle value="all">All</mat-button-toggle>
+          <mat-button-toggle value="unresolved">Unresolved</mat-button-toggle>
+          <mat-button-toggle value="resolved">Resolved</mat-button-toggle>
+        </mat-button-toggle-group>
+        <mat-checkbox [checked]="showAllTypes()" (change)="toggleShowAllTypes()">
+          Show all types
+        </mat-checkbox>
+      </div>
 
       <mat-card style="margin-top: 16px;">
         <mat-card-content>
@@ -114,9 +123,7 @@ import { formatEscalationType } from '../../shared/utils/format-escalation-type'
                     <button mat-icon-button (click)="resolve(e)" title="Mark Resolved">
                       <mat-icon>check</mat-icon>
                     </button>
-                    <button mat-icon-button routerLink="/portal/knowledge-base"
-                            [queryParams]="{fromEscalation: e.id, question: e.reason}"
-                            title="Create KB Entry">
+                    <button mat-icon-button (click)="openCreateKBDialog(e)" title="Create KB Entry">
                       <mat-icon>library_add</mat-icon>
                     </button>
                   }
@@ -157,6 +164,7 @@ import { formatEscalationType } from '../../shared/utils/format-escalation-type'
   `,
   styles: [`
     .header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .filter-row { display: flex; align-items: center; gap: 16px; }
     .stats-grid { display: flex; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
     .stat-card { min-width: 140px; text-align: center; }
     .stat-card.warn .stat-value { color: #ff9800; }
@@ -170,12 +178,17 @@ import { formatEscalationType } from '../../shared/utils/format-escalation-type'
 })
 export class PortalEscalationsComponent implements OnInit {
   private escalationService = inject(PortalEscalationService);
+  private kbService = inject(PortalKnowledgeBaseService);
   private snackBar = inject(MatSnackBar);
+  private dialog = inject(MatDialog);
+
+  private readonly DEFAULT_TYPES = ['ai_escalation', 'off_hours'];
 
   escalations = signal<Escalation[]>([]);
   stats = signal<EscalationStats | null>(null);
   loading = signal(true);
   filter = signal<string>('all');
+  showAllTypes = signal(false);
   displayedColumns = ['escalation_type', 'reason', 'user_message', 'created_at', 'resolved', 'actions'];
   reasonColumns = ['reason', 'count', 'escalation_type'];
 
@@ -193,6 +206,43 @@ export class PortalEscalationsComponent implements OnInit {
     this.loadEscalations();
   }
 
+  toggleShowAllTypes(): void {
+    this.showAllTypes.update(v => !v);
+    this.loadEscalations();
+  }
+
+  openCreateKBDialog(escalation: Escalation): void {
+    const dialogRef = this.dialog.open(CreateKBEntryDialogComponent, {
+      data: { escalationId: escalation.id, question: escalation.reason },
+    });
+
+    dialogRef.afterClosed().subscribe((result: CreateKBEntryDialogResult | null) => {
+      if (!result) return;
+
+      this.kbService.createFromEscalation(result.escalationId, {
+        question: result.question,
+        answer: result.answer,
+        keywords: result.keywords,
+      }).subscribe({
+        next: (entry) => {
+          this.escalationService.markResolved(result.escalationId, entry.id).subscribe({
+            next: (updated) => {
+              this.escalations.update(list => list.map(e => e.id === updated.id ? updated : e));
+              this.loadStats();
+              this.snackBar.open('KB entry created and escalation resolved', 'OK', { duration: 3000 });
+            },
+            error: () => {
+              this.snackBar.open('KB entry created but failed to resolve escalation', 'OK', { duration: 3000 });
+            },
+          });
+        },
+        error: () => {
+          this.snackBar.open('Failed to create KB entry', 'OK', { duration: 3000 });
+        },
+      });
+    });
+  }
+
   resolve(escalation: Escalation): void {
     this.escalationService.markResolved(escalation.id).subscribe({
       next: (updated) => {
@@ -208,9 +258,10 @@ export class PortalEscalationsComponent implements OnInit {
 
   private loadEscalations(): void {
     this.loading.set(true);
-    const options: { resolved?: boolean } = {};
+    const options: { resolved?: boolean; types?: string[] } = {};
     if (this.filter() === 'unresolved') options.resolved = false;
     if (this.filter() === 'resolved') options.resolved = true;
+    if (!this.showAllTypes()) options.types = this.DEFAULT_TYPES;
 
     this.escalationService.getEscalations(options).subscribe({
       next: (escalations) => {
