@@ -79,12 +79,21 @@ export class RestAPIConnector implements IDataConnector {
     return Array.isArray(current) ? current : [];
   }
 
+  private stemSearchTerm(term: string): string {
+    return term
+      .split(/\s+/)
+      .filter(w => w.length > 1)
+      .map(w => w.length > 5 ? w.substring(0, 5) : w)
+      .join(' ');
+  }
+
   async query(searchTerm: string): Promise<ConnectorQueryResult> {
     try {
       const client = this.getClient();
+      const stemmed = this.stemSearchTerm(searchTerm);
       const response = await client.get(this.credentials.search_endpoint, {
         params: {
-          [this.credentials.search_param]: searchTerm,
+          [this.credentials.search_param]: stemmed,
         },
       });
 
