@@ -307,15 +307,33 @@ describe('web-socket.service', () => {
 
   // ---- Disconnect ----
   describe('disconnect handling', () => {
-    it('unregisters client on disconnect', async () => {
+    it('unregisters client on disconnect when socket is still the registered one', async () => {
       mockTenantService.getBySlug.mockResolvedValue(mockTenant as any);
       const socket = makeSocket({ tenantSlug: 'test-shop', sessionId: 'sess-123' });
       await connectionHandler(socket);
       jest.clearAllMocks();
 
+      // getSocket returns this socket — it's still the registered one
+      mockWebChatService.getSocket.mockReturnValue(socket);
+
       await socket._trigger('disconnect');
 
       expect(mockWebChatService.unregisterClient).toHaveBeenCalledWith('tenant-1', 'sess-123');
+    });
+
+    it('does not unregister when a newer socket has replaced this one', async () => {
+      mockTenantService.getBySlug.mockResolvedValue(mockTenant as any);
+      const oldSocket = makeSocket({ tenantSlug: 'test-shop', sessionId: 'sess-123' });
+      await connectionHandler(oldSocket);
+      jest.clearAllMocks();
+
+      // A newer socket has replaced this one in the registry
+      const newerSocket = makeSocket({ tenantSlug: 'test-shop', sessionId: 'sess-123' });
+      mockWebChatService.getSocket.mockReturnValue(newerSocket);
+
+      await oldSocket._trigger('disconnect');
+
+      expect(mockWebChatService.unregisterClient).not.toHaveBeenCalled();
     });
 
     it('handles disconnect gracefully when socket has no tenant/session info', async () => {

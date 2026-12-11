@@ -108,7 +108,12 @@ export function initializeSocketIO(httpServer: HttpServer): SocketIOServer {
       const tid = (socket as any).tenantId;
       const sid = (socket as any).sessionId;
       if (tid && sid) {
-        webChatService.unregisterClient(tid, sid);
+        // Only unregister if this socket is still the registered one
+        // (prevents race condition where old socket's disconnect removes a newer socket)
+        const currentSocket = webChatService.getSocket(tid, sid);
+        if (currentSocket === socket) {
+          webChatService.unregisterClient(tid, sid);
+        }
       }
       logger.debug(
         { tenantSlug, sessionId: sessionId.substring(0, 8) },
