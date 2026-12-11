@@ -1,0 +1,177 @@
+1. Analitika uspešnosti AI-ja — Lako ✅ Implementirano
+
+  Već imaš sve podatke — svaki razgovor prolazi kroz sistem. Treba samo da se prate metrike:                                                                                                  
+  - Koliko razgovora je AI rešio sam vs. koliko je eskalirao na čoveka
+  - Prosečno vreme odgovora
+  - Broj razgovora po danu/nedelji
+  - Procenat uspešnih odgovora (kupac nije tražio čoveka nakon AI odgovora)
+
+  Implementacija: agregacija postojećih podataka iz conversation tabele + dashboard prikaz.
+
+  2. Automatsko prepoznavanje tema — Srednje ⏭ Preskočeno
+
+  OpenAI može da klasifikuje svaki razgovor po temi (npr. "cena dostave", "reklamacija", "dostupnost dela", "radno vreme"). Dva pristupa:
+  - Post-processing — nakon završenog razgovora, AI kategorizuje temu (jeftinije, batch)
+  - Real-time — tokom razgovora se taguje tema (skuplje, ali korisnije)
+
+  Rezultat: firma vidi "50% pitanja je o dostavi, 30% o dostupnosti" — zna gde da uloži.
+
+  3. Izveštaj o pitanjima na koja AI nije znao odgovor — Lako ✅ Implementirano (escalations modul + portal UI)
+
+  Već postoji eskalacija (escalate_to_human). Svaki put kad AI eskalira, to znači da nije znao odgovor. Treba samo:
+  - Logovanje razloga eskalacije (AI već daje razlog kad pozove tool)
+  - Grupisanje sličnih pitanja
+  - Prikaz kao lista: "Ova pitanja su se pojavila 15 puta a AI nije imao odgovor"
+
+  4. Dopuna baze znanja na osnovu tih pitanja — Srednje ✅ Implementirano (knowledge_base tabela, CRUD API, AI integracija, portal UI)
+
+  Ovo je najvrednija stavka. Tok bi bio:
+  - Sistem prikaže listu neodgovorenih pitanja
+  - Firma klikne na pitanje, upiše odgovor
+  - Odgovor se sačuva (npr. u posebnu tabelu knowledge_base ili dopuni system prompt)
+  - Sledeći put kad kupac pita isto — AI zna odgovor
+
+  ---
+  Redosled implementacije koji ima smisla:
+
+  ┌─────┬────────────────────────────────┬─────────────────────────────────────────────────────────┐
+  │ Red │             Stavka             │                         Razlog                          │
+  ├─────┼────────────────────────────────┼─────────────────────────────────────────────────────────┤
+  │ 1.  │ Izveštaj neodgovorenih pitanja │ Najbrža pobeda — firma odmah vidi šta fali              │
+  ├─────┼────────────────────────────────┼─────────────────────────────────────────────────────────┤
+  │ 2.  │ Dopuna baze znanja             │ Direktno rešava problem iz koraka 1                     │
+  ├─────┼────────────────────────────────┼─────────────────────────────────────────────────────────┤
+  │ 3.  │ Analitika uspešnosti           │ Daje širu sliku, ali zavisi od 1 i 2 da bi imala smisla │
+  ├─────┼────────────────────────────────┼─────────────────────────────────────────────────────────┤
+  │ 4.  │ Prepoznavanje tema             │ Cherry on top — koristan uvid, ali ne blokira ništa     │
+  └─────┴────────────────────────────────┴─────────────────────────────────────────────────────────┘
+
+  Stavke 1 i 2 zajedno čine self-learning loop — sistem postaje pametniji što ga više koriste. To je odličan selling point za klijente.
+
+tenant portal za ključne stvari, ti upravljaš ostalom ✅ Implementirano (login, dashboard, eskalacije, KB, analitika, auth guard)
+
+  Tenant dobije login sa ograničenim pristupom — vidi samo:
+  - Analitiku (koliko pitanja, uspešnost AI-ja)
+  - Listu neodgovorenih pitanja
+  - Formu za dopunu baze znanja
+
+  Ti i dalje imaš admin panel za sve ostalo (konfiguracija, konektori, system prompt...).
+
+  ---
+  Moja preporuka: Opcija C (hybrid)
+
+  Razlozi:
+  - Tenant mora da ima pristup dopuni baze znanja — samo on zna odgovore na svoja pitanja
+  - Analitiku želi da vidi kad hoće, ne da čeka tvoj izveštaj
+  - Ali ne treba mu pristup konfiguraciji (konektori, system prompt, API ključevi) — to je tvoj posao i za to te plaćaju
+  - Izolacija je već u DNK sistema — sve ide preko tenant_id, samo dodaš autentifikaciju koja vezuje korisnika za taj tenant
+
+  Tehnički, to znači:
+  - Nova rola: tenant_user (pored tvog admin)
+  - Login stranica za tenante (može isti Angular app, drugi routing modul)
+  - Svaki API poziv filtrira po tenant_id iz tokena — tenant nikad ne može da vidi tuđe podatke
+  - Ograničen set stranica: dashboard, neodgovorena pitanja, baza znanja
+
+  Ovako imaš i dodatan selling point — klijent dobija svoj portal, oseća se kao da ima "svoj sistem", a ti i dalje imaš potpunu kontrolu.
+
+---
+BACKLOG / Budući taskovi:
+
+5. Potpuno brisanje agenta iz Chatwoot-a — Lako ✅ Implementirano
+   DELETE endpoint već radi oba koraka: removeAgentFromInbox + removeAgentFromAccount.
+
+6. Password reset za portal korisnike — Lako
+   Potrebno: endpoint za reset lozinke tenant korisnika, email notifikacija ili admin-initiated reset.
+
+7. Portal user profile/settings stranica — Lako
+   Potrebno: stranica gde portal korisnik može da promeni svoje podatke (ime, email, lozinku).
+
+8. Portal self-serve user management — Srednje
+   Tenant korisnici (admin rola) upravljaju drugim korisnicima svog tenanta (pozivanje, brisanje, uloge).
+
+9. Portal user deactivation UI — Lako
+   is_active toggle u admin panelu za deaktivaciju/aktivaciju portal korisnika bez brisanja naloga.
+
+---
+BUDUĆE FAZE — Novi features:
+
+Faza 12: Write Operations Framework (read-only → read-write) — Teže
+  Ključna arhitekturna promena: prelazak sa čistog read-only na read-write operacije.
+  Potrebno:
+  - Per-tenant tool konfiguracija — ne treba svaki tenant iste tool-ove
+  - Obavezna potvrda pre akcije — AI uvek pita korisnika pre write operacije (zaštita od grešaka)
+  - Novi AI tools (function definitions) po tenantu, zavisno od biznisa
+
+  12a. Rezervacija robe / Naručivanje — Srednje
+       AI tool: create_order(product_id, quantity, customer_name, address)
+       Poveže se sa WooCommerce API-jem (koji već podržavaš) ili drugim e-commerce sistemom.
+       Tok: AI pretraži proizvode (to već radi) → korisnik potvrdi → AI kreira narudžbinu.
+       Primer:
+         Korisnik: "Želim da naručim 2 komada proizvoda X"
+         AI: *pozove search_database* → nađe proizvod, cenu, stanje
+         AI: "Proizvod X, cena 1500 RSD, na stanju. Želite da potvrdite narudžbinu?"
+         Korisnik: "Da"
+         AI: *pozove create_order* → kreira narudžbinu u sistemu
+         AI: "Narudžbina #1234 je kreirana. Dostava za 2-3 dana."
+
+  12b. Zakazivanje termina / usluga — Srednje
+       AI tool: check_availability(date, service_type) + create_booking(date, time, details)
+       AI tool: book_appointment(service, date, time, customer_info)
+       Backend se poveže sa Google Calendar API, ili custom bazom termina.
+       Use cases: frizerski saloni, stomatološke ordinacije, servisi...
+
+  12c. Praćenje pošiljki — Lako
+       AI tool: track_shipment(tracking_number)
+       Poveže se sa API-jem kurirske službe (npr. D Express, AKS, Post Express) i vrati status.
+       Čist read-only, može se implementirati i ranije kao standalone.
+
+  12d. Upravljanje pretplatama — Srednje
+       AI tool: manage_subscription(action, customer_id)
+       Akcije: aktivacija, pauziranje, otkazivanje pretplate.
+
+Faza 13: Novi kanali — Srednje
+  13a. WhatsApp podrška
+       Arhitektura je već platform-agnostična (PlatformMessenger interfejs).
+       Potrebno: novi WhatsAppMessenger, webhook receiver POST /api/whatsapp/webhook/:tenantSlug.
+       WhatsApp Business API (Meta) — zahteva verifikaciju i odobrenje.
+       Najveći kanal koji trenutno fali u poređenju sa konkurencijom.
+
+Faza 14: AI Email podrška — Srednje
+  Opcija 1: Chatwoot email inbox (bez AI) — samo konfiguracija, 10 min po tenantu.
+    Chatwoot nativno podržava IMAP/SMTP email inbox. Dolazni mailovi postaju konverzacije,
+    agenti odgovaraju iz Chatwoot-a. Bez promena u kodu, ali odgovara čovek, ne AI.
+
+  Opcija 2: AI odgovara na mailove — nova faza razvoja.
+    Potrebno:
+    - Novi webhook receiver POST /api/email/webhook/:tenantSlug
+    - Email connector (IMAP prijem ili Chatwoot webhook event)
+    - PlatformMessenger implementacija za email (sendTextMessage() šalje SMTP/Chatwoot API)
+    - Ostatak logike (AI, handover, radno vreme) već radi jer je platform-agnostičan
+
+  Preporuka: početi sa Opcijom 1 (brz start), AI email dodati naknadno.
+
+Faza 15: Billing & Subscription Management — Teže
+  Automatska obnova plana korisnika putem payment integracije (npr. Stripe).
+  Tok:
+  1. Korisnik plati → Stripe šalje webhook event
+  2. Sistem primi webhook → proveri plaćanje
+  3. Automatski aktivira/produžava tenanta → status: 'active', setuje subscription_end_date
+  4. Kad istekne → cron job proveri datum i deaktivira tenanta (status: 'suspended')
+
+  Potrebno:
+  - Nove kolone u tenant tabelu (subscription_plan, subscription_end_date, stripe_customer_id)
+  - Stripe webhook endpoint
+  - Cron job koji proverava istek pretplate
+  - Opciono: upozorenje tenantu X dana pre isteka
+
+  Preporuka: implementirati tek kad bude dovoljno klijenata da se isplati automatizacija.
+  Do tada — ručno upravljanje statusom tenanta kroz Admin Dashboard.
+
+---
+KONKURENTSKA ANALIZA (StartAI.tech, decembar 2026):
+  - Nude AI glasovne i chat agente (telefon, web, Viber, WhatsApp, Instagram)
+  - Fokus na merljive rezultate (prodaje, prihod)
+  - Lokacija: Novi Sad, osnovani 2024.
+  - Prednosti nad njima: multi-tenant SaaS, brz onboarding (<30 min), multi-connector,
+    per-tenant OpenAI config, open source CRM (Chatwoot), Telegram (besplatan kanal)
+  - Njihove prednosti: glasovni AI, WhatsApp/Instagram kanali, social proof sa brojevima

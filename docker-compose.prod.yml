@@ -90,6 +90,8 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD}
       SMTP_AUTHENTICATION: login
       SMTP_ENABLE_STARTTLS_AUTO: "true"
+      SMTP_DOMAIN: ${SMTP_DOMAIN:-smtp.gmail.com}
+      SMTP_OPENSSL_VERIFY_MODE: peer
     entrypoint: /bin/sh
     command: >
       -c "rm -f /app/tmp/pids/server.pid && bundle exec rails db:chatwoot_prepare && bundle exec rails s -b 0.0.0.0 -p 3000"
@@ -118,6 +120,8 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD}
       SMTP_AUTHENTICATION: login
       SMTP_ENABLE_STARTTLS_AUTO: "true"
+      SMTP_DOMAIN: ${SMTP_DOMAIN:-smtp.gmail.com}
+      SMTP_OPENSSL_VERIFY_MODE: peer
     command: bundle exec sidekiq -C config/sidekiq.yml
     networks:
       - internal
