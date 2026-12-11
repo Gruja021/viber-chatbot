@@ -52,7 +52,7 @@ services:
       start_period: 15s
 
   chatwoot-rails:
-    image: chatwoot/chatwoot:v4.0.2
+    image: chatwoot/chatwoot:v4.5.0
     depends_on:
       postgres:
         condition: service_healthy
@@ -74,7 +74,7 @@ services:
       -c "rm -f /app/tmp/pids/server.pid && bundle exec rails db:chatwoot_prepare && bundle exec rails s -b 0.0.0.0 -p 3000"
 
   chatwoot-sidekiq:
-    image: chatwoot/chatwoot:v4.0.2
+    image: chatwoot/chatwoot:v4.5.0
     depends_on:
       - chatwoot-rails
     environment:
