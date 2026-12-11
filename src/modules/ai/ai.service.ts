@@ -297,12 +297,14 @@ export const aiService = {
             if (totalResults === 0 && kbEntries.length > 0) {
               messages.push({
                 role: 'system',
-                content: 'The database search returned NO results, but check the KNOWLEDGE BASE section in your instructions for relevant answers. Use those if applicable. If nothing in the knowledge base matches either, tell the user you could not find this information and suggest contacting an agent. Do NOT answer from your general knowledge.',
+                content: 'The database search returned NO results, but check the KNOWLEDGE BASE section in your instructions for relevant answers. Use those if applicable. If nothing in the knowledge base matches either, you MUST call the escalate_to_human function to forward this to an agent. Do NOT answer from your general knowledge.',
               });
             } else if (totalResults === 0) {
               messages.push({
                 role: 'system',
-                content: 'The database search returned NO results. You MUST tell the user you could not find this information and suggest contacting an agent. Do NOT answer from your general knowledge.',
+                content: hasChatwoot
+                  ? 'The database search returned NO results. You MUST call the escalate_to_human function to forward this to an agent. Do NOT answer from your general knowledge.'
+                  : 'The database search returned NO results. You MUST tell the user you could not find this information and suggest contacting an agent. Do NOT answer from your general knowledge.',
               });
             } else if (totalResults > 0 && kbEntries.length > 0) {
               messages.push({

@@ -714,6 +714,7 @@ describe('aiService', () => {
       );
       expect(kbGuard).toBeDefined();
       expect(kbGuard.content).toContain('check the KNOWLEDGE BASE section');
+      expect(kbGuard.content).toContain('escalate_to_human');
     });
 
     it('mentions both search results and KB when both are available', async () => {
@@ -796,6 +797,58 @@ describe('aiService', () => {
       );
       expect(guard).toBeDefined();
       expect(guard.content).not.toContain('KNOWLEDGE BASE');
+      // No chatwoot → suggests contacting agent in text
+      expect(guard.content).toContain('suggest contacting an agent');
+    });
+
+    it('instructs AI to call escalate_to_human when no results and chatwoot is configured', async () => {
+      mockCreateConnector.mockReturnValue({
+        query: mockQuery,
+        testConnection: jest.fn(),
+      });
+
+      mockKbRepo.searchRelevant.mockResolvedValue([]);
+
+      mockCreate.mockResolvedValueOnce({
+        choices: [{
+          message: {
+            content: null,
+            tool_calls: [{
+              id: 'call-1', type: 'function',
+              function: { name: 'search_database', arguments: '{"search_term":"xyz"}' },
+            }],
+          },
+          finish_reason: 'tool_calls',
+        }],
+      });
+
+      mockQuery.mockResolvedValue({
+        success: true, data: [], total_results: 0,
+        source: 'google_sheets', query_description: '',
+      });
+
+      mockCreate.mockResolvedValueOnce({
+        choices: [{
+          message: {
+            content: null,
+            tool_calls: [{
+              id: 'call-esc', type: 'function',
+              function: { name: 'escalate_to_human', arguments: '{"reason":"No results found"}' },
+            }],
+          },
+          finish_reason: 'tool_calls',
+        }],
+      });
+
+      await aiService.generateResponse(makeTenant({ chatwoot_api_token: 'cw-token' }), [], 'xyz');
+
+      const secondCallMessages = mockCreate.mock.calls[1][0].messages;
+      const guard = secondCallMessages.find(
+        (m: any) => m.role === 'system' && m.content.includes('NO results')
+      );
+      expect(guard).toBeDefined();
+      expect(guard.content).toContain('escalate_to_human');
+      expect(guard.content).not.toContain('suggest contacting an agent');
     });
 
     it('does not mention KB in guard when no KB entries and search returns results', async () => {
