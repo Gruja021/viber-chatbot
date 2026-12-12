@@ -1,0 +1,142 @@
+# Work Log
+
+Hronološki pregled urađenog posla po datumima.
+
+---
+
+## 2026-12-12
+- Ažuriran `plan-phaze-2.txt` sa statusima implementiranih stavki (1-5 ✅, tema ⏭)
+- Dodati novi backlog stavke 6-9 (password reset, profile, user management, deactivation)
+- Fix: Chatwoot SMTP — dodati `SMTP_DOMAIN` i `SMTP_OPENSSL_VERIFY_MODE` u docker-compose
+- Fix: PostgreSQL password desinhronizacija — resetovan password u bazi
+- Rezultat: Chatwoot Forgot Password radi, mail stiže u inbox
+
+## 2026-12-11
+- Fix: Socket disconnect race condition — web chat poruke se gubile
+- Fix: AI eskalacija — forsirano pozivanje `escalate_to_human` kad nema rezultata pretrage
+- Upgrade: Chatwoot v4.0.2 → v4.5.0 (real-time WebSocket fixes)
+- Feature: Stem-based search za RestAPIConnector (srpski jezik, deklinacije)
+- Fix: SMTP config za Chatwoot email delivery
+
+## 2026-12-10
+- Feature: KB entry dialog direktno sa escalations stranice
+- Feature: Type filter za Knowledge Base entries
+- Fix: KB dialog koristio razlog eskalacije umesto korisničke poruke
+- Feature: KB entries vidljive AI-ju nakon `search_database` poziva
+- Poboljšan KB search (5000 char limit)
+
+## 2026-12-09
+- Security: Uklonjeni javni portovi za Redis i PostgreSQL
+
+## 2026-12-08
+- **Faza 12: Tenant Portal** — JWT auth, dual-mode login (admin/tenant), role-based pristup
+- Fix: AI halucinacija na biznis pitanja — forsiran `tool_choice: 'required'`
+- Fix: Code-level guard za prazne search rezultate
+- Fix: Results-only guard — AI ne dopunjava iz opšteg znanja
+- Fix: Admin build na produkciji (devDependencies u npm ci)
+- Config: JWT_SECRET u docker-compose i env validation
+
+## 2026-12-07
+- **Faza 11: Escalation tracking, Knowledge Base, Analytics**
+  - Escalations modul (logovanje, grupisanje, statistike)
+  - Knowledge Base (CRUD API, AI integracija, portal UI)
+  - Analytics dashboard (konverzacije, AI uspešnost, eskalacije)
+
+## 2026-12-06
+- Feature: Konfigurabilan widget bottom offset per tenant
+- Deploy: Widget build step dodat u `deploy.sh`
+- Fix: Deploy script koristi default docker-compose.yml
+- Config: Executable permission na deploy.sh
+- Docs: Deploy instrukcije u CLAUDE.md
+
+## 2026-12-04
+- Fix: Web chat pada u Human-First mode zbog stale tenant cache-a
+- Feature: Connector opisi uvek uključeni u AI search tool
+- Fix: Form field spacing u tenant form komponenti
+- Feature: Klikabilni URL-ovi u web chat widget porukama
+- Config: CHATWOOT_WEBHOOK_SECRET env varijabla u app kontejner
+- Feature: Stemming za Google Sheets search (srpske deklinacije)
+- Testovi: Edge case testovi za stemming search
+- Config: Nginx servis dodat u docker-compose.yml
+
+## 2026-12-03
+- **Web Chat Widget kanal (Faza 11)**
+  - WebSocket-based real-time chat
+  - CORS headers za public API
+  - Web-specific tenant settings (timeout + escalation message)
+- Fix: Human-First mode resetovao `ai_active` status na svaku poruku
+- Config: DB credentials kao env variables u docker-compose.yml
+
+## 2026-12-02
+- Fix: Cross-tenant message delivery u Chatwoot webhook-u
+
+## 2026-12-01
+- Fix: Agent delete — potpuno brisanje korisnika iz Chatwoot account-a
+- Fix: Chatwoot webhook provisioning — secret uključen u URL
+
+## 2026-11-30
+- Fix: Konverzacija zaglavljna u `human_active` nakon agent resolve
+- Config: Chatwoot SMTP config i separate Nginx server blokovi
+
+## 2026-11-27
+- Fix: Trust proxy setting za Express iza Nginx-a
+- Fix: Browser autofill na password poljima u tenant formi
+- Fix: Token kolone promenjene iz VARCHAR u BYTEA (enkripcija)
+- Feature: Query parameter secret za Chatwoot webhook auth
+- Fix: Conversation status cache — invalidacija Redis-a pri promeni statusa
+
+## 2026-11-26
+- Feature: AI credit limits sistem — per-tenant kontrola potrošnje
+
+## 2026-11-25
+- Fix: Dockerfile — OOM tokom builda (memory limit 2048MB, tsup --no-dts)
+- Fix: Conversation test — nedostajući `reopen_count` u test helper-u
+
+## 2026-11-24
+- Config: Chatwoot WebSocket support, webhook rate limiting, env dokumentacija
+- Config: Deploy script — Chatwoot health check, env validation
+
+## 2026-11-21
+- Feature: Reopen limit za konverzacije
+- Feature: Private message filter
+- Feature: Chatwoot reopen logika
+- Fix: Dev environment podešavanja
+
+## 2026-11-19
+- Fix: Status badge vidljivost
+- Feature: AI search sa diacritics podrškom (č, ć, š, ž, đ)
+- **Security hardening** — popravljeno 34 audit issue-a, deploy konfiguracije
+- Testovi: Frontend testovi za security promene (write-only tokens, model cleanup, login validation)
+
+## 2026-11-13
+- Fix: Chatwoot provisioning password — garantovani specijalni karakteri
+
+## 2026-11-12
+- **Faza 10: Multi-Connector** — više izvora podataka po tenantu, dinamički AI tool, connector CRUD
+- Feature: Data retention, Chatwoot conversation reuse, Docker improvements
+- Feature: Auto-provisioning Chatwoot account pri kreiranju tenanta
+
+## 2026-11-06
+- Feature: REST API connector sa write-only credentials i poboljšani AI prompts
+- Config: Chatwoot Docker servisi, error handling i resilience
+
+## 2026-11-05
+- **Faza 9: Dual Conversation Modes** — AI-First / Human-First, session reset, escalation tool
+- Feature: Per-tenant OpenAI API key i model konfiguracija
+- Config: PostgreSQL i Redis portovi za lokalni development
+
+## 2026-11-04
+- **Faza 5: Telegram podrška** — platform-agnostična arhitektura
+- **Faza 6: CI/CD** — GitHub Actions pipeline (build, test, Docker verify)
+- **Faza 7: Admin Dashboard** — Angular 19 SPA, 130 testova
+- **Faza 8: Agent Management** — konfigurabilan timeout, agent CRUD API
+- Feature: OpenAI API Key i Model polja u tenant formi
+- Fix: CI — DTS generacija preskočena (OOM), upgrade na Node 22
+- Fix: Null check za viber_auth_token u signature middleware
+
+## 2026-11-03
+- **Faza 1: Multi-tenant osnova** — tenant store, webhook receiver, Chatwoot setup
+- **Faza 2: AI integracija** — OpenAI, database abstraction, anti-halucinacija
+- **Faza 3: Biznis logika** — radno vreme, human handover, agent timeout
+- **Faza 4: Onboarding automatizacija** — health checks, CLI tooling
+- Docker containerization i smoke test
