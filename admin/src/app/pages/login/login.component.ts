@@ -1,5 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -11,12 +12,14 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { AuthService } from '../../core/services/auth.service';
 import { TenantService } from '../../core/services/tenant.service';
 import { PortalService } from '../../core/services/portal.service';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-login',
   standalone: true,
   imports: [
     FormsModule,
+    RouterLink,
     MatCardModule,
     MatFormFieldModule,
     MatInputModule,
@@ -55,7 +58,7 @@ import { PortalService } from '../../core/services/portal.service';
               </mat-form-field>
 
               @if (error()) {
-                <p class="error-text">{{ error() }}</p>
+                <p class="error-text" role="alert" aria-live="polite">{{ error() }}</p>
               }
 
               <button mat-raised-button
@@ -89,6 +92,7 @@ import { PortalService } from '../../core/services/portal.service';
                        [(ngModel)]="email"
                        name="email"
                        type="email"
+                       autocomplete="email"
                        placeholder="user&#64;company.com"
                        required>
                 <mat-icon matSuffix>email</mat-icon>
@@ -100,13 +104,14 @@ import { PortalService } from '../../core/services/portal.service';
                        [(ngModel)]="password"
                        name="password"
                        type="password"
+                       autocomplete="current-password"
                        placeholder="Enter your password"
                        required>
                 <mat-icon matSuffix>lock</mat-icon>
               </mat-form-field>
 
               @if (error()) {
-                <p class="error-text">{{ error() }}</p>
+                <p class="error-text" role="alert" aria-live="polite">{{ error() }}</p>
               }
 
               <button mat-raised-button
@@ -120,6 +125,10 @@ import { PortalService } from '../../core/services/portal.service';
                   Login to Portal
                 }
               </button>
+
+              <div class="forgot-link">
+                <a routerLink="/forgot-password" [queryParams]="slug ? { slug: slug } : {}">Forgot your password?</a>
+              </div>
             </form>
           }
         </mat-card-content>
@@ -156,9 +165,19 @@ import { PortalService } from '../../core/services/portal.service';
     }
     .full-width { width: 100%; }
     button mat-spinner { display: inline-block; }
+    .forgot-link {
+      text-align: center;
+      margin-top: 12px;
+    }
+    .forgot-link a {
+      color: #ff4081;
+      text-decoration: none;
+      font-size: 14px;
+    }
   `],
 })
 export class LoginComponent {
+  private http = inject(HttpClient);
   private auth = inject(AuthService);
   private tenantService = inject(TenantService);
   private portalService = inject(PortalService);
@@ -178,28 +197,27 @@ export class LoginComponent {
   }
 
   onAdminLogin(): void {
-    if (!this.token) return;
+    if (this.loading() || !this.token) return;
 
     this.loading.set(true);
     this.error.set('');
 
-    this.auth.loginAdmin(this.token);
-
-    this.tenantService.getTenants().subscribe({
+    const headers = new HttpHeaders({ Authorization: `Bearer ${this.token}` });
+    this.http.get(`${environment.apiUrl}/api/tenants`, { headers }).subscribe({
       next: () => {
+        this.auth.loginAdmin(this.token);
         this.loading.set(false);
         this.router.navigate(['/dashboard']);
       },
       error: () => {
         this.loading.set(false);
-        this.auth.logout();
         this.error.set('Invalid API token. Please check and try again.');
       },
     });
   }
 
   onTenantLogin(): void {
-    if (!this.slug || !this.email || !this.password) return;
+    if (this.loading() || !this.slug || !this.email || !this.password) return;
 
     this.loading.set(true);
     this.error.set('');

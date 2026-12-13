@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Router } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { LoginComponent } from './login.component';
 import { AuthService } from '../../core/services/auth.service';
 
@@ -21,10 +21,7 @@ describe('LoginComponent', () => {
         provideNoopAnimations(),
         provideHttpClient(),
         provideHttpClientTesting(),
-        {
-          provide: Router,
-          useValue: { navigate: jasmine.createSpy('navigate') },
-        },
+        provideRouter([]),
       ],
     }).compileComponents();
 
@@ -32,6 +29,7 @@ describe('LoginComponent', () => {
     component = fixture.componentInstance;
     authService = TestBed.inject(AuthService);
     router = TestBed.inject(Router);
+    spyOn(router, 'navigate').and.returnValue(Promise.resolve(true));
     httpTesting = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
   });
@@ -92,19 +90,41 @@ describe('LoginComponent', () => {
       expect(router.navigate).toHaveBeenCalledWith(['/dashboard']);
     });
 
-    it('should call logout and set error on admin failure', () => {
-      spyOn(authService, 'logout').and.callThrough();
+    it('should set error on admin failure without storing token', () => {
       component.token = 'bad-token';
       component.onAdminLogin();
       httpTesting.expectOne('/api/tenants').flush('Unauthorized', { status: 401, statusText: 'Unauthorized' });
-      expect(authService.logout).toHaveBeenCalled();
       expect(component.error()).toBe('Invalid API token. Please check and try again.');
+      expect(localStorage.getItem('auth_token')).toBeNull();
     });
 
-    it('should store token in localStorage', () => {
+    it('should not store token before verification', () => {
       component.token = 'test-token';
       component.onAdminLogin();
+      expect(localStorage.getItem('auth_token')).toBeNull();
+      httpTesting.expectOne('/api/tenants').flush([]);
+    });
+
+    it('should store token in localStorage only after successful verification', () => {
+      component.token = 'test-token';
+      component.onAdminLogin();
+      httpTesting.expectOne('/api/tenants').flush([]);
       expect(localStorage.getItem('auth_token')).toBe('test-token');
+    });
+
+    it('should not store token on failed verification', () => {
+      component.token = 'bad-token';
+      component.onAdminLogin();
+      httpTesting.expectOne('/api/tenants').flush('Unauthorized', { status: 401, statusText: 'Unauthorized' });
+      expect(localStorage.getItem('auth_token')).toBeNull();
+    });
+
+    it('should not double-submit while loading', () => {
+      component.token = 'test-token';
+      component.onAdminLogin();
+      expect(component.loading()).toBeTrue();
+
+      component.onAdminLogin();
       httpTesting.expectOne('/api/tenants').flush([]);
     });
   });
@@ -171,6 +191,47 @@ describe('LoginComponent', () => {
 
       expect(authService.isTenant()).toBeTrue();
       expect(authService.tenantSession()?.firmName).toBe('Test Firm');
+    });
+
+    it('should display forgot password link in tenant mode', () => {
+      component.setMode('tenant');
+      fixture.detectChanges();
+      const el: HTMLElement = fixture.nativeElement;
+      const forgotLink = el.querySelector('.forgot-link a');
+      expect(forgotLink).toBeTruthy();
+      expect(forgotLink?.textContent).toContain('Forgot your password?');
+    });
+
+    it('should carry slug to forgot-password link', () => {
+      component.setMode('tenant');
+      component.slug = 'my-company';
+      fixture.detectChanges();
+      const el: HTMLElement = fixture.nativeElement;
+      const forgotLink = el.querySelector('.forgot-link a') as HTMLAnchorElement;
+      expect(forgotLink).toBeTruthy();
+      expect(forgotLink?.href).toContain('slug=my-company');
+    });
+
+    it('should not double-submit while loading', () => {
+      component.slug = 'test';
+      component.email = 'user@test.com';
+      component.password = 'password123';
+      component.onTenantLogin();
+      expect(component.loading()).toBeTrue();
+
+      component.onTenantLogin();
+      httpTesting.expectOne('/api/portal/login').flush({
+        token: 'jwt', tenant_id: 't-1', tenant_slug: 'test',
+        firm_name: 'Test', user_id: 'u-1', email: 'user@test.com', name: 'User',
+      });
+    });
+
+    it('should not display forgot password link in admin mode', () => {
+      component.setMode('admin');
+      fixture.detectChanges();
+      const el: HTMLElement = fixture.nativeElement;
+      const forgotLink = el.querySelector('.forgot-link a');
+      expect(forgotLink).toBeNull();
     });
   });
 });

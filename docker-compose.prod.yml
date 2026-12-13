@@ -56,6 +56,12 @@ services:
       CHATWOOT_WEBHOOK_SECRET: ${CHATWOOT_WEBHOOK_SECRET:-}
       CORS_ORIGIN: ${CORS_ORIGIN}
       JWT_SECRET: ${JWT_SECRET}
+      SMTP_HOST: ${SMTP_ADDRESS:-}  # Maps from SMTP_ADDRESS (Chatwoot convention) to SMTP_HOST (app convention)
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAILER_SENDER_EMAIL: ${MAILER_SENDER_EMAIL:-}
+      APP_URL: ${APP_URL:-}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:3000/health || exit 1"]
       interval: 15s

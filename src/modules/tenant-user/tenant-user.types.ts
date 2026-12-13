@@ -5,6 +5,9 @@ export interface TenantUser {
   password_hash: string;
   name: string;
   is_active: boolean;
+  reset_token_hash?: string | null;
+  reset_token_expires_at?: Date | null;
+  password_changed_at?: Date | null;
   created_at: Date;
   updated_at: Date;
 }

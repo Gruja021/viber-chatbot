@@ -28,4 +28,10 @@ export const env = {
   CHATWOOT_BASE_URL: optional('CHATWOOT_BASE_URL', 'http://localhost:3000'),
   CORS_ORIGIN: optional('CORS_ORIGIN', 'http://localhost:4200'),
   JWT_SECRET: required('JWT_SECRET'),
+  SMTP_HOST: process.env.SMTP_HOST || '',
+  SMTP_PORT: parseInt(process.env.SMTP_PORT || '587', 10),
+  SMTP_USERNAME: process.env.SMTP_USERNAME || '',
+  SMTP_PASSWORD: process.env.SMTP_PASSWORD || '',
+  MAILER_SENDER_EMAIL: process.env.MAILER_SENDER_EMAIL || '',
+  APP_URL: process.env.APP_URL || '',
 } as const;

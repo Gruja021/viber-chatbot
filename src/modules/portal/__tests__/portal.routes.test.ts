@@ -41,6 +41,260 @@ describe('portal.routes', () => {
     jest.clearAllMocks();
   });
 
+  // --- Forgot Password ---
+  describe('POST /api/portal/forgot-password', () => {
+    it('returns 400 when fields missing', async () => {
+      const res = await request(app).post('/api/portal/forgot-password').send({});
+      expect(res.status).toBe(400);
+    });
+
+    it('returns 400 when slug is non-string', async () => {
+      const res = await request(app).post('/api/portal/forgot-password').send({
+        slug: 123, email: 'a@b.com',
+      });
+      expect(res.status).toBe(400);
+    });
+
+    it('returns 400 when email is non-string', async () => {
+      const res = await request(app).post('/api/portal/forgot-password').send({
+        slug: 'test', email: ['a@b.com'],
+      });
+      expect(res.status).toBe(400);
+    });
+
+    it('returns 200 even when slug is invalid (no enumeration)', async () => {
+      mockTenantService.getBySlug.mockResolvedValue(null);
+
+      const res = await request(app).post('/api/portal/forgot-password').send({
+        slug: 'bad-slug', email: 'a@b.com',
+      });
+      expect(res.status).toBe(200);
+      expect(res.body.message).toContain('reset link');
+    });
+
+    it('does not call requestPasswordReset when slug is invalid', async () => {
+      mockTenantService.getBySlug.mockResolvedValue(null);
+
+      await request(app).post('/api/portal/forgot-password').send({
+        slug: 'bad-slug', email: 'a@b.com',
+      });
+
+      expect(mockTenantUserService.requestPasswordReset).not.toHaveBeenCalled();
+    });
+
+    it('returns same response message for valid and invalid slugs', async () => {
+      mockTenantService.getBySlug.mockResolvedValue(null);
+      const invalidRes = await request(app).post('/api/portal/forgot-password').send({
+        slug: 'bad-slug', email: 'a@b.com',
+      });
+
+      mockTenantService.getBySlug.mockResolvedValue({ id: 't-1', slug: 'test', firm_name: 'Test' } as any);
+      mockTenantUserService.requestPasswordReset.mockResolvedValue(undefined);
+      const validRes = await request(app).post('/api/portal/forgot-password').send({
+        slug: 'test', email: 'a@b.com',
+      });
+
+      expect(invalidRes.body.message).toBe(validRes.body.message);
+    });
+
+    it('returns 200 and calls requestPasswordReset when tenant exists', async () => {
+      mockTenantService.getBySlug.mockResolvedValue({ id: 't-1', slug: 'test', firm_name: 'Test' } as any);
+      mockTenantUserService.requestPasswordReset.mockResolvedValue(undefined);
+
+      const res = await request(app).post('/api/portal/forgot-password').send({
+        slug: 'test', email: 'a@b.com',
+      });
+      expect(res.status).toBe(200);
+      expect(mockTenantUserService.requestPasswordReset).toHaveBeenCalledWith('t-1', 'a@b.com', 'Test', 'test');
+    });
+
+    it('passes firm_name to requestPasswordReset', async () => {
+      mockTenantService.getBySlug.mockResolvedValue({ id: 't-2', slug: 'acme', firm_name: 'Acme Corp' } as any);
+      mockTenantUserService.requestPasswordReset.mockResolvedValue(undefined);
+
+      await request(app).post('/api/portal/forgot-password').send({
+        slug: 'acme', email: 'user@acme.com',
+      });
+
+      expect(mockTenantUserService.requestPasswordReset).toHaveBeenCalledWith('t-2', 'user@acme.com', 'Acme Corp', 'acme');
+    });
+
+    it('ignores extra fields in request body (mass assignment protection)', async () => {
+      mockTenantService.getBySlug.mockResolvedValue({ id: 't-1', slug: 'test', firm_name: 'Test' } as any);
+      mockTenantUserService.requestPasswordReset.mockResolvedValue(undefined);
+
+      const res = await request(app).post('/api/portal/forgot-password').send({
+        slug: 'test', email: 'a@b.com', isAdmin: true, role: 'superuser',
+      });
+      expect(res.status).toBe(200);
+      // Only slug, email, firm_name, slug passed to service
+      expect(mockTenantUserService.requestPasswordReset).toHaveBeenCalledWith('t-1', 'a@b.com', 'Test', 'test');
+    });
+  });
+
+  // --- Reset Password ---
+  describe('POST /api/portal/reset-password', () => {
+    // Valid 64-char hex token (matches /^[a-f0-9]{64}$/)
+    const validToken = 'a'.repeat(64);
+
+    it('returns 400 when fields missing', async () => {
+      const res = await request(app).post('/api/portal/reset-password').send({});
+      expect(res.status).toBe(400);
+    });
+
+    it('returns 400 when only token provided', async () => {
+      const res = await request(app).post('/api/portal/reset-password').send({ token: validToken });
+      expect(res.status).toBe(400);
+    });
+
+    it('returns 400 when only password provided', async () => {
+      const res = await request(app).post('/api/portal/reset-password').send({ password: 'newpass123' });
+      expect(res.status).toBe(400);
+    });
+
+    it('returns 400 when token is non-string', async () => {
+      const res = await request(app).post('/api/portal/reset-password').send({
+        token: 123, password: 'newpassword123',
+      });
+      expect(res.status).toBe(400);
+    });
+
+    it('returns 400 for invalid token format (not 64 hex chars)', async () => {
+      const res = await request(app).post('/api/portal/reset-password').send({
+        token: 'short-invalid', password: 'newpassword123',
+      });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('Invalid reset token format');
+    });
+
+    it('returns 400 for 64-char token with non-hex characters', async () => {
+      const res = await request(app).post('/api/portal/reset-password').send({
+        token: 'g' + 'a'.repeat(63), password: 'newpassword123',
+      });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('Invalid reset token format');
+    });
+
+    it('returns 400 for empty string token', async () => {
+      const res = await request(app).post('/api/portal/reset-password').send({
+        token: '', password: 'newpassword123',
+      });
+      expect(res.status).toBe(400);
+    });
+
+    it('returns 400 for token with uppercase hex chars', async () => {
+      const res = await request(app).post('/api/portal/reset-password').send({
+        token: 'A'.repeat(64), password: 'newpassword123',
+      });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('Invalid reset token format');
+    });
+
+    it('returns 400 when password is 7 characters (below minimum)', async () => {
+      const res = await request(app).post('/api/portal/reset-password').send({
+        token: validToken, password: '1234567',
+      });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('8 characters');
+    });
+
+    it('accepts password of exactly 8 characters', async () => {
+      mockTenantUserService.resetPassword.mockResolvedValue(true);
+
+      const res = await request(app).post('/api/portal/reset-password').send({
+        token: validToken, password: '12345678',
+      });
+      expect(res.status).toBe(200);
+    });
+
+    it('accepts password of exactly 128 characters', async () => {
+      mockTenantUserService.resetPassword.mockResolvedValue(true);
+
+      const res = await request(app).post('/api/portal/reset-password').send({
+        token: validToken, password: 'x'.repeat(128),
+      });
+      expect(res.status).toBe(200);
+    });
+
+    it('forwards whitespace-only password to service (route does not trim)', async () => {
+      mockTenantUserService.resetPassword.mockResolvedValue(true);
+
+      const res = await request(app).post('/api/portal/reset-password').send({
+        token: validToken, password: '        ', // 8 spaces
+      });
+      // Route validates length only; trimming/rejection is a service concern
+      expect(res.status).toBe(200);
+      expect(mockTenantUserService.resetPassword).toHaveBeenCalledWith(validToken, '        ');
+    });
+
+    it('returns 400 when password too short', async () => {
+      const res = await request(app).post('/api/portal/reset-password').send({
+        token: validToken, password: 'short',
+      });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('8 characters');
+    });
+
+    it('returns 400 when password too long', async () => {
+      const res = await request(app).post('/api/portal/reset-password').send({
+        token: validToken, password: 'x'.repeat(129),
+      });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('Password too long');
+    });
+
+    it('returns 400 for invalid token', async () => {
+      mockTenantUserService.resetPassword.mockResolvedValue(false);
+
+      const res = await request(app).post('/api/portal/reset-password').send({
+        token: validToken, password: 'newpassword123',
+      });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('expired');
+    });
+
+    it('returns 200 on successful reset', async () => {
+      mockTenantUserService.resetPassword.mockResolvedValue(true);
+
+      const res = await request(app).post('/api/portal/reset-password').send({
+        token: validToken, password: 'newpassword123',
+      });
+      expect(res.status).toBe(200);
+      expect(res.body.message).toContain('successfully');
+    });
+
+    it('passes token and password to service', async () => {
+      mockTenantUserService.resetPassword.mockResolvedValue(true);
+
+      await request(app).post('/api/portal/reset-password').send({
+        token: validToken, password: 'newSecurePass1',
+      });
+
+      expect(mockTenantUserService.resetPassword).toHaveBeenCalledWith(validToken, 'newSecurePass1');
+    });
+
+    it('returns 500 when resetPassword throws', async () => {
+      mockTenantUserService.resetPassword.mockRejectedValue(new Error('DB down'));
+
+      const res = await request(app).post('/api/portal/reset-password').send({
+        token: validToken, password: 'newpassword123',
+      });
+      expect(res.status).toBe(500);
+    });
+  });
+
+  describe('POST /api/portal/forgot-password error propagation', () => {
+    it('returns 500 when requestPasswordReset throws', async () => {
+      mockTenantService.getBySlug.mockResolvedValue({ id: 't-1', slug: 'test', firm_name: 'Test' } as any);
+      mockTenantUserService.requestPasswordReset.mockRejectedValue(new Error('DB down'));
+
+      const res = await request(app).post('/api/portal/forgot-password').send({
+        slug: 'test', email: 'a@b.com',
+      });
+      expect(res.status).toBe(500);
+    });
+  });
+
   // --- Login ---
   describe('POST /api/portal/login', () => {
     it('returns 400 when fields missing', async () => {

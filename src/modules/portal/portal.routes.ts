@@ -7,7 +7,7 @@ import { knowledgeBaseService } from '../knowledge-base/knowledge-base.service';
 import { knowledgeBaseRepository } from '../knowledge-base/knowledge-base.repository';
 import { analyticsService } from '../analytics/analytics.service';
 import { tenantAuth } from '../../middleware/tenant-auth';
-import { loginRateLimiter } from '../../middleware/rate-limiter';
+import { loginRateLimiter, forgotPasswordRateLimiter, resetPasswordRateLimiter } from '../../middleware/rate-limiter';
 import { EscalationType } from '../escalation/escalation.types';
 import { AnalyticsPeriod } from '../analytics/analytics.types';
 
@@ -52,6 +52,63 @@ router.post('/login', loginRateLimiter, async (req: Request, res: Response, next
       email: result.user.email,
       name: result.user.name,
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Public: Forgot Password ---
+router.post('/forgot-password', forgotPasswordRateLimiter, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { slug, email } = req.body;
+    if (!slug || !email || typeof slug !== 'string' || typeof email !== 'string') {
+      res.status(400).json({ error: 'slug and email are required' });
+      return;
+    }
+
+    const tenant = await tenantService.getBySlug(slug);
+    if (tenant) {
+      await tenantUserService.requestPasswordReset(tenant.id, email, tenant.firm_name, tenant.slug);
+    }
+
+    // Always return 200 to prevent email enumeration
+    res.json({ message: 'If an account exists with this email, a reset link has been sent.' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Public: Reset Password ---
+router.post('/reset-password', resetPasswordRateLimiter, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { token, password } = req.body;
+    if (!token || !password || typeof token !== 'string' || typeof password !== 'string') {
+      res.status(400).json({ error: 'token and password are required' });
+      return;
+    }
+
+    if (!/^[a-f0-9]{64}$/.test(token)) {
+      res.status(400).json({ error: 'Invalid reset token format' });
+      return;
+    }
+
+    if (password.length < 8) {
+      res.status(400).json({ error: 'Password must be at least 8 characters' });
+      return;
+    }
+
+    if (password.length > 128) {
+      res.status(400).json({ error: 'Password too long' });
+      return;
+    }
+
+    const success = await tenantUserService.resetPassword(token, password);
+    if (!success) {
+      res.status(400).json({ error: 'Invalid or expired reset token' });
+      return;
+    }
+
+    res.json({ message: 'Password has been reset successfully' });
   } catch (err) {
     next(err);
   }

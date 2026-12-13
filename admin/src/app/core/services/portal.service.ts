@@ -48,4 +48,12 @@ export class PortalService {
   getMe(): Observable<PortalMeResponse> {
     return this.http.get<PortalMeResponse>(`${this.baseUrl}/api/portal/me`);
   }
+
+  forgotPassword(slug: string, email: string): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.baseUrl}/api/portal/forgot-password`, { slug, email });
+  }
+
+  resetPassword(token: string, password: string): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.baseUrl}/api/portal/reset-password`, { token, password });
+  }
 }

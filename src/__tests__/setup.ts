@@ -62,4 +62,6 @@ jest.mock('../middleware/rate-limiter', () => ({
   webhookRateLimiter: (_req: any, _res: any, next: any) => next(),
   apiRateLimiter: (_req: any, _res: any, next: any) => next(),
   loginRateLimiter: (_req: any, _res: any, next: any) => next(),
+  forgotPasswordRateLimiter: (_req: any, _res: any, next: any) => next(),
+  resetPasswordRateLimiter: (_req: any, _res: any, next: any) => next(),
 }));

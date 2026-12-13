@@ -44,4 +44,24 @@ describe('PortalService', () => {
     expect(req.request.method).toBe('GET');
     req.flush({ user: { id: 'u-1', email: 'a@b.com', name: 'User' }, tenant: { id: 't-1', slug: 'test', firm_name: 'Test' } });
   });
+
+  it('should POST to /api/portal/forgot-password', () => {
+    service.forgotPassword('test', 'a@b.com').subscribe(r => {
+      expect(r.message).toBeTruthy();
+    });
+    const req = httpTesting.expectOne('/api/portal/forgot-password');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ slug: 'test', email: 'a@b.com' });
+    req.flush({ message: 'ok' });
+  });
+
+  it('should POST to /api/portal/reset-password', () => {
+    service.resetPassword('token123', 'newpass').subscribe(r => {
+      expect(r.message).toBeTruthy();
+    });
+    const req = httpTesting.expectOne('/api/portal/reset-password');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ token: 'token123', password: 'newpass' });
+    req.flush({ message: 'ok' });
+  });
 });

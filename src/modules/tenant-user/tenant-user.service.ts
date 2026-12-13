@@ -1,11 +1,17 @@
+import crypto from 'crypto';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { env } from '../../config/env';
 import { logger } from '../../config/logger';
 import { tenantUserRepository } from './tenant-user.repository';
+import { emailService } from '../email/email.service';
 import { TenantUser, TenantUserPublic, TenantAuthPayload, AuthResult } from './tenant-user.types';
 
 const SALT_ROUNDS = 10;
+const TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
+const COOLDOWN_MS = 5 * 60 * 1000;   // 5 minutes
+const MIN_PASSWORD_LENGTH = 8;
+const MAX_PASSWORD_LENGTH = 128;
 
 function toPublic(user: TenantUser): TenantUserPublic {
   return {
@@ -69,5 +75,65 @@ export const tenantUserService = {
     const user = await tenantUserRepository.findById(id);
     if (!user) return null;
     return toPublic(user);
+  },
+
+  async requestPasswordReset(tenantId: string, email: string, firmName: string, tenantSlug?: string): Promise<void> {
+    const normalizedEmail = email.trim().toLowerCase();
+
+    // Per-email cooldown: refuse if a token was issued less than COOLDOWN_MS ago
+    // Threshold = now + (TOKEN_TTL - COOLDOWN). A token expiring after this was issued recently.
+    const cooldownThreshold = new Date(Date.now() + TOKEN_TTL_MS - COOLDOWN_MS);
+    const recentToken = await tenantUserRepository.hasRecentResetToken(tenantId, normalizedEmail, cooldownThreshold);
+    if (recentToken) {
+      logger.info(`Password reset cooldown active for: ${normalizedEmail} tenant ${tenantId}`);
+      return;
+    }
+
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+    const expiresAt = new Date(Date.now() + TOKEN_TTL_MS);
+
+    const saved = await tenantUserRepository.saveResetToken(tenantId, normalizedEmail, tokenHash, expiresAt);
+    if (!saved) {
+      // User not found — silently return to prevent email enumeration
+      logger.debug(`Password reset requested for unknown account in tenant ${tenantId}`);
+      return;
+    }
+
+    const baseUrl = env.APP_URL || env.CORS_ORIGIN;
+    if (env.NODE_ENV === 'production' && (!baseUrl || baseUrl.includes('localhost'))) {
+      // Don't send email with broken link in production — rollback token
+      await tenantUserRepository.clearResetToken(tenantId, normalizedEmail);
+      logger.error(`APP_URL not configured in production — reset email blocked for tenant ${tenantId}`);
+      return;
+    }
+    const slugParam = tenantSlug ? `&slug=${encodeURIComponent(tenantSlug)}` : '';
+    const resetUrl = `${baseUrl}/reset-password?token=${encodeURIComponent(rawToken)}${slugParam}`;
+
+    const sent = await emailService.sendPasswordResetEmail(normalizedEmail, resetUrl, firmName);
+    if (sent) {
+      logger.info(`Password reset requested for: ${normalizedEmail} tenant ${tenantId}`);
+    } else {
+      // Rollback token so user isn't stuck in cooldown with no email
+      await tenantUserRepository.clearResetToken(tenantId, normalizedEmail);
+      logger.error(`Password reset email failed — token rolled back for: ${normalizedEmail} tenant ${tenantId}`);
+    }
+  },
+
+  async resetPassword(rawToken: string, newPassword: string): Promise<boolean> {
+    if (newPassword.length < MIN_PASSWORD_LENGTH || newPassword.length > MAX_PASSWORD_LENGTH) {
+      throw new Error(`Password must be between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters`);
+    }
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+    const passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
+
+    const userId = await tenantUserRepository.consumeResetToken(tokenHash, passwordHash);
+    if (!userId) {
+      logger.warn('Password reset attempted with invalid or expired token');
+      return false;
+    }
+
+    logger.info(`Password reset completed for user ${userId}`);
+    return true;
   },
 };

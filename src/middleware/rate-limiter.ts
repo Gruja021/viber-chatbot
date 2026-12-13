@@ -38,3 +38,27 @@ export const loginRateLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: 'Too many login attempts, please try again later' },
 });
+
+export const forgotPasswordRateLimiter = rateLimit({
+  store: new RedisStore({
+    sendCommand: (...args: string[]) => (redis as any).call(...(args as [string, ...string[]])),
+    prefix: 'rate:forgot:',
+  }),
+  windowMs: 15 * 60 * 1000,
+  max: 5, // stricter: 5 requests per 15 minutes per IP
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many password reset requests, please try again later' },
+});
+
+export const resetPasswordRateLimiter = rateLimit({
+  store: new RedisStore({
+    sendCommand: (...args: string[]) => (redis as any).call(...(args as [string, ...string[]])),
+    prefix: 'rate:reset:',
+  }),
+  windowMs: 15 * 60 * 1000,
+  max: 10, // 10 attempts per 15 minutes per IP
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many password reset attempts, please try again later' },
+});
