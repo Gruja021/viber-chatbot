@@ -4,6 +4,22 @@ Hronološki pregled urađenog posla po datumima.
 
 ---
 
+## 2026-12-13
+- **Feature: Self-service Forgot Password za portal korisnike**
+  - Backend: `POST /api/portal/forgot-password` i `POST /api/portal/reset-password` endpointi
+  - Email servis (Nodemailer, Gmail SMTP, TLS enforcement)
+  - Crypto-random token sa SHA-256 hash u DB, atomic consumption, 1h expiry, single-use
+  - Session invalidation: `password_changed_at` kolona + JWT `iat` check u tenant-auth middleware
+  - Odbijanje tokena bez `iat` claim-a (defense-in-depth)
+  - Separate rate limiteri po endpointu, per-email cooldown, token rollback na email failure
+  - Frontend: Forgot Password i Reset Password stranice (Angular 19)
+  - Slug validacija, generic error poruke, `Location.replaceState` za URL stripping
+  - DB migracije: 024 (reset token kolone), 025 (unique index), 026 (password_changed_at)
+- **Security fix: Login token stored before verification**
+  - Admin login token se čuva u localStorage tek nakon uspešne verifikacije
+  - Double-submit guard dodat na oba login metoda (admin + tenant)
+- Testovi: 1339 backend, 601 frontend
+
 ## 2026-12-12
 - Ažuriran `plan-phaze-2.txt` sa statusima implementiranih stavki (1-5 ✅, tema ⏭)
 - Dodati novi backlog stavke 6-9 (password reset, profile, user management, deactivation)
