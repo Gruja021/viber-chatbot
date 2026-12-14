@@ -198,8 +198,11 @@ async function handleOffHours(
       user_message: text,
     }).catch(err => logger.error({ err }, 'Failed to log off-hours escalation'));
 
-    await messenger.sendTextMessage(tenant, sender.userId, aiResponse.text);
-    await conversationService.addMessage(conversation.id, 'assistant', aiResponse.text);
+    const offHoursEscalationMsg = sender.platform === 'web' && tenant.web_escalation_message
+      ? tenant.web_escalation_message
+      : aiResponse.text;
+    await messenger.sendTextMessage(tenant, sender.userId, offHoursEscalationMsg);
+    await conversationService.addMessage(conversation.id, 'assistant', offHoursEscalationMsg);
     return;
   }
 
@@ -278,8 +281,11 @@ async function handleAIFirstMode(
       user_message: text,
     }).catch(err => logger.error({ err }, 'Failed to log AI escalation'));
 
-    await messenger.sendTextMessage(tenant, sender.userId, aiResponse.text);
-    await conversationService.addMessage(conversation.id, 'assistant', aiResponse.text);
+    const aiEscalationMsg = sender.platform === 'web' && tenant.web_escalation_message
+      ? tenant.web_escalation_message
+      : aiResponse.text;
+    await messenger.sendTextMessage(tenant, sender.userId, aiEscalationMsg);
+    await conversationService.addMessage(conversation.id, 'assistant', aiEscalationMsg);
     return;
   }
 
