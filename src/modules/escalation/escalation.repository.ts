@@ -58,6 +58,22 @@ export const escalationRepository = {
     return rows[0] || null;
   },
 
+  async deleteById(id: string): Promise<boolean> {
+    const { rowCount } = await pool.query(
+      'DELETE FROM escalations WHERE id = $1',
+      [id]
+    );
+    return (rowCount ?? 0) > 0;
+  },
+
+  async deleteResolved(tenantId: string): Promise<number> {
+    const { rowCount } = await pool.query(
+      'DELETE FROM escalations WHERE tenant_id = $1 AND resolved = true',
+      [tenantId]
+    );
+    return rowCount ?? 0;
+  },
+
   async getStats(tenantId: string): Promise<EscalationStats> {
     const [totalResult, unresolvedResult, byTypeResult, topReasonsResult] = await Promise.all([
       pool.query<{ count: string }>('SELECT COUNT(*) as count FROM escalations WHERE tenant_id = $1', [tenantId]),

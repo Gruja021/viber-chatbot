@@ -265,4 +265,120 @@ describe('TenantEscalationsComponent', () => {
 
     expect(component.escalations()[0].resolved).toBeTrue();
   });
+
+  it('should delete single escalation after confirm', () => {
+    setup();
+    fixture.detectChanges();
+
+    const esc = makeEscalation();
+    httpTesting.expectOne('/api/tenants/tenant-1/escalations').flush([esc]);
+    httpTesting.expectOne('/api/tenants/tenant-1/escalations/stats').flush({ total: 1, unresolved: 1, by_type: [], top_reasons: [] });
+
+    spyOn(window, 'confirm').and.returnValue(true);
+    component.deleteEscalation(esc as any);
+
+    const req = httpTesting.expectOne('/api/tenants/tenant-1/escalations/e-1');
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null, { status: 204, statusText: 'No Content' });
+
+    httpTesting.expectOne('/api/tenants/tenant-1/escalations/stats').flush({ total: 0, unresolved: 0, by_type: [], top_reasons: [] });
+
+    expect(component.escalations().find(e => e.id === 'e-1')).toBeUndefined();
+    expect(snackBar.open).toHaveBeenCalledWith('Escalation deleted', 'OK', jasmine.any(Object));
+  });
+
+  it('should not delete when confirm is cancelled', () => {
+    setup();
+    fixture.detectChanges();
+
+    httpTesting.expectOne('/api/tenants/tenant-1/escalations').flush([]);
+    httpTesting.expectOne('/api/tenants/tenant-1/escalations/stats').flush({ total: 0, unresolved: 0, by_type: [], top_reasons: [] });
+
+    spyOn(window, 'confirm').and.returnValue(false);
+    component.deleteEscalation({ id: 'e-1' } as any);
+
+    httpTesting.expectNone('/api/tenants/tenant-1/escalations/e-1');
+  });
+
+  it('should show error on delete failure', () => {
+    setup();
+    fixture.detectChanges();
+
+    httpTesting.expectOne('/api/tenants/tenant-1/escalations').flush([]);
+    httpTesting.expectOne('/api/tenants/tenant-1/escalations/stats').flush({ total: 0, unresolved: 0, by_type: [], top_reasons: [] });
+
+    spyOn(window, 'confirm').and.returnValue(true);
+    component.deleteEscalation({ id: 'e-fail' } as any);
+
+    httpTesting.expectOne('/api/tenants/tenant-1/escalations/e-fail').flush('error', { status: 500, statusText: 'Error' });
+
+    expect(snackBar.open).toHaveBeenCalledWith('Failed to delete escalation', 'OK', jasmine.any(Object));
+  });
+
+  it('should delete all resolved escalations after confirm', () => {
+    setup();
+    fixture.detectChanges();
+
+    const resolved = makeEscalation({ resolved: true });
+    const unresolved = makeEscalation({ id: 'e-2', resolved: false });
+    httpTesting.expectOne('/api/tenants/tenant-1/escalations').flush([resolved, unresolved]);
+    httpTesting.expectOne('/api/tenants/tenant-1/escalations/stats').flush({ total: 2, unresolved: 1, by_type: [], top_reasons: [] });
+
+    spyOn(window, 'confirm').and.returnValue(true);
+    component.deleteAllResolved();
+
+    const req = httpTesting.expectOne('/api/tenants/tenant-1/escalations/resolved');
+    expect(req.request.method).toBe('DELETE');
+    req.flush({ deleted: 1 });
+
+    // Reload
+    httpTesting.expectOne('/api/tenants/tenant-1/escalations').flush([unresolved]);
+    httpTesting.expectOne('/api/tenants/tenant-1/escalations/stats').flush({ total: 1, unresolved: 1, by_type: [], top_reasons: [] });
+
+    expect(snackBar.open).toHaveBeenCalledWith('1 resolved escalation(s) deleted', 'OK', jasmine.any(Object));
+  });
+
+  it('should not delete all resolved when confirm is cancelled', () => {
+    setup();
+    fixture.detectChanges();
+
+    httpTesting.expectOne('/api/tenants/tenant-1/escalations').flush([makeEscalation({ resolved: true })]);
+    httpTesting.expectOne('/api/tenants/tenant-1/escalations/stats').flush({ total: 1, unresolved: 0, by_type: [], top_reasons: [] });
+
+    spyOn(window, 'confirm').and.returnValue(false);
+    component.deleteAllResolved();
+
+    httpTesting.expectNone('/api/tenants/tenant-1/escalations/resolved');
+  });
+
+  it('should show error on delete all resolved failure', () => {
+    setup();
+    fixture.detectChanges();
+
+    httpTesting.expectOne('/api/tenants/tenant-1/escalations').flush([makeEscalation({ resolved: true })]);
+    httpTesting.expectOne('/api/tenants/tenant-1/escalations/stats').flush({ total: 1, unresolved: 0, by_type: [], top_reasons: [] });
+
+    spyOn(window, 'confirm').and.returnValue(true);
+    component.deleteAllResolved();
+
+    httpTesting.expectOne('/api/tenants/tenant-1/escalations/resolved').flush('error', { status: 500, statusText: 'Error' });
+
+    expect(snackBar.open).toHaveBeenCalledWith('Failed to delete resolved escalations', 'OK', jasmine.any(Object));
+  });
+
+  it('should compute hasResolved correctly', () => {
+    setup();
+    fixture.detectChanges();
+
+    httpTesting.expectOne('/api/tenants/tenant-1/escalations').flush([]);
+    httpTesting.expectOne('/api/tenants/tenant-1/escalations/stats').flush({ total: 0, unresolved: 0, by_type: [], top_reasons: [] });
+
+    expect(component.hasResolved()).toBeFalse();
+
+    component.escalations.set([makeEscalation({ resolved: false })]);
+    expect(component.hasResolved()).toBeFalse();
+
+    component.escalations.set([makeEscalation({ resolved: true })]);
+    expect(component.hasResolved()).toBeTrue();
+  });
 });

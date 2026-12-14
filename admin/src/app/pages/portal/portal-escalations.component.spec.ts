@@ -274,4 +274,105 @@ describe('PortalEscalationsComponent', () => {
     // No HTTP requests should be made after cancel
     httpTesting.expectNone('/api/portal/knowledge-base/from-escalation');
   });
+
+  it('should delete single escalation after confirm', () => {
+    const snackBar = fixture.debugElement.injector.get(MatSnackBar);
+    spyOn(snackBar, 'open');
+    spyOn(window, 'confirm').and.returnValue(true);
+
+    const escalation = { id: 'e-del', resolved: false } as any;
+    component.escalations.set([escalation]);
+
+    component.deleteEscalation(escalation);
+
+    const req = httpTesting.expectOne('/api/portal/escalations/e-del');
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null, { status: 204, statusText: 'No Content' });
+
+    httpTesting.expectOne('/api/portal/escalations/stats').flush({
+      total: 4, unresolved: 1, by_type: [], top_reasons: [],
+    });
+
+    expect(component.escalations().find(e => e.id === 'e-del')).toBeUndefined();
+    expect(snackBar.open).toHaveBeenCalledWith('Escalation deleted', 'OK', { duration: 3000 });
+  });
+
+  it('should not delete when confirm is cancelled', () => {
+    spyOn(window, 'confirm').and.returnValue(false);
+
+    const escalation = { id: 'e-cancel', resolved: false } as any;
+    component.deleteEscalation(escalation);
+
+    httpTesting.expectNone('/api/portal/escalations/e-cancel');
+  });
+
+  it('should show error on delete failure', () => {
+    const snackBar = fixture.debugElement.injector.get(MatSnackBar);
+    spyOn(snackBar, 'open');
+    spyOn(window, 'confirm').and.returnValue(true);
+
+    component.deleteEscalation({ id: 'e-fail' } as any);
+
+    httpTesting.expectOne('/api/portal/escalations/e-fail').flush('error', { status: 500, statusText: 'Error' });
+
+    expect(snackBar.open).toHaveBeenCalledWith('Failed to delete escalation', 'OK', { duration: 3000 });
+  });
+
+  it('should delete all resolved escalations after confirm', () => {
+    const snackBar = fixture.debugElement.injector.get(MatSnackBar);
+    spyOn(snackBar, 'open');
+    spyOn(window, 'confirm').and.returnValue(true);
+
+    component.escalations.set([
+      { id: 'e-1', resolved: true } as any,
+      { id: 'e-2', resolved: false } as any,
+    ]);
+
+    component.deleteAllResolved();
+
+    const req = httpTesting.expectOne('/api/portal/escalations/resolved');
+    expect(req.request.method).toBe('DELETE');
+    req.flush({ deleted: 1 });
+
+    // Reload escalations and stats
+    httpTesting.expectOne('/api/portal/escalations?types=ai_escalation,off_hours').flush([]);
+    httpTesting.expectOne('/api/portal/escalations/stats').flush({
+      total: 1, unresolved: 1, by_type: [], top_reasons: [],
+    });
+
+    expect(snackBar.open).toHaveBeenCalledWith('1 resolved escalation(s) deleted', 'OK', { duration: 3000 });
+  });
+
+  it('should not delete all resolved when confirm is cancelled', () => {
+    spyOn(window, 'confirm').and.returnValue(false);
+
+    component.escalations.set([{ id: 'e-1', resolved: true } as any]);
+    component.deleteAllResolved();
+
+    httpTesting.expectNone('/api/portal/escalations/resolved');
+  });
+
+  it('should show error on delete all resolved failure', () => {
+    const snackBar = fixture.debugElement.injector.get(MatSnackBar);
+    spyOn(snackBar, 'open');
+    spyOn(window, 'confirm').and.returnValue(true);
+
+    component.escalations.set([{ id: 'e-1', resolved: true } as any]);
+    component.deleteAllResolved();
+
+    httpTesting.expectOne('/api/portal/escalations/resolved').flush('error', { status: 500, statusText: 'Error' });
+
+    expect(snackBar.open).toHaveBeenCalledWith('Failed to delete resolved escalations', 'OK', { duration: 3000 });
+  });
+
+  it('should compute hasResolved correctly', () => {
+    component.escalations.set([]);
+    expect(component.hasResolved()).toBeFalse();
+
+    component.escalations.set([{ id: 'e-1', resolved: false } as any]);
+    expect(component.hasResolved()).toBeFalse();
+
+    component.escalations.set([{ id: 'e-1', resolved: true } as any]);
+    expect(component.hasResolved()).toBeTrue();
+  });
 });

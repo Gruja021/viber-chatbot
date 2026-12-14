@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
@@ -75,6 +75,11 @@ import { CreateKBEntryDialogComponent, CreateKBEntryDialogResult } from './creat
         <mat-checkbox [checked]="showAllTypes()" (change)="toggleShowAllTypes()">
           Show all types
         </mat-checkbox>
+        @if (hasResolved()) {
+          <button mat-stroked-button color="warn" (click)="deleteAllResolved()">
+            <mat-icon>delete_sweep</mat-icon> Delete All Resolved
+          </button>
+        }
       </div>
 
       <mat-card style="margin-top: 16px;">
@@ -127,6 +132,9 @@ import { CreateKBEntryDialogComponent, CreateKBEntryDialogResult } from './creat
                       <mat-icon>library_add</mat-icon>
                     </button>
                   }
+                  <button mat-icon-button color="warn" (click)="deleteEscalation(e)" title="Delete">
+                    <mat-icon>delete</mat-icon>
+                  </button>
                 </td>
               </ng-container>
 
@@ -189,6 +197,7 @@ export class PortalEscalationsComponent implements OnInit {
   loading = signal(true);
   filter = signal<string>('all');
   showAllTypes = signal(false);
+  hasResolved = computed(() => this.escalations().some(e => e.resolved));
   displayedColumns = ['escalation_type', 'reason', 'user_message', 'created_at', 'resolved', 'actions'];
   reasonColumns = ['reason', 'count', 'escalation_type'];
 
@@ -240,6 +249,37 @@ export class PortalEscalationsComponent implements OnInit {
           this.snackBar.open('Failed to create KB entry', 'OK', { duration: 3000 });
         },
       });
+    });
+  }
+
+  deleteEscalation(escalation: Escalation): void {
+    if (!confirm('Are you sure you want to delete this escalation?')) return;
+
+    this.escalationService.deleteEscalation(escalation.id).subscribe({
+      next: () => {
+        this.escalations.update(list => list.filter(e => e.id !== escalation.id));
+        this.loadStats();
+        this.snackBar.open('Escalation deleted', 'OK', { duration: 3000 });
+      },
+      error: () => {
+        this.snackBar.open('Failed to delete escalation', 'OK', { duration: 3000 });
+      },
+    });
+  }
+
+  deleteAllResolved(): void {
+    const resolvedCount = this.escalations().filter(e => e.resolved).length;
+    if (!confirm(`Delete ${resolvedCount} resolved escalation(s)?`)) return;
+
+    this.escalationService.deleteResolved().subscribe({
+      next: (result) => {
+        this.loadEscalations();
+        this.loadStats();
+        this.snackBar.open(`${result.deleted} resolved escalation(s) deleted`, 'OK', { duration: 3000 });
+      },
+      error: () => {
+        this.snackBar.open('Failed to delete resolved escalations', 'OK', { duration: 3000 });
+      },
     });
   }
 

@@ -379,6 +379,70 @@ describe('escalationRepository', () => {
     });
   });
 
+  describe('deleteById', () => {
+    it('returns true when escalation is deleted', async () => {
+      (mockPool.query as jest.Mock).mockResolvedValue({ rowCount: 1 });
+
+      const result = await escalationRepository.deleteById('e-1');
+
+      expect(result).toBe(true);
+      expect(mockPool.query).toHaveBeenCalledWith(
+        expect.stringContaining('DELETE FROM escalations WHERE id = $1'),
+        ['e-1']
+      );
+    });
+
+    it('returns false when escalation not found', async () => {
+      (mockPool.query as jest.Mock).mockResolvedValue({ rowCount: 0 });
+
+      const result = await escalationRepository.deleteById('missing');
+
+      expect(result).toBe(false);
+    });
+
+    it('propagates database errors', async () => {
+      (mockPool.query as jest.Mock).mockRejectedValue(new Error('delete failed'));
+
+      await expect(escalationRepository.deleteById('e-1')).rejects.toThrow('delete failed');
+    });
+  });
+
+  describe('deleteResolved', () => {
+    it('returns count of deleted resolved escalations', async () => {
+      (mockPool.query as jest.Mock).mockResolvedValue({ rowCount: 5 });
+
+      const result = await escalationRepository.deleteResolved('t-1');
+
+      expect(result).toBe(5);
+      expect(mockPool.query).toHaveBeenCalledWith(
+        expect.stringContaining('DELETE FROM escalations WHERE tenant_id = $1 AND resolved = true'),
+        ['t-1']
+      );
+    });
+
+    it('returns 0 when no resolved escalations exist', async () => {
+      (mockPool.query as jest.Mock).mockResolvedValue({ rowCount: 0 });
+
+      const result = await escalationRepository.deleteResolved('t-1');
+
+      expect(result).toBe(0);
+    });
+
+    it('handles null rowCount gracefully', async () => {
+      (mockPool.query as jest.Mock).mockResolvedValue({ rowCount: null });
+
+      const result = await escalationRepository.deleteResolved('t-1');
+
+      expect(result).toBe(0);
+    });
+
+    it('propagates database errors', async () => {
+      (mockPool.query as jest.Mock).mockRejectedValue(new Error('delete failed'));
+
+      await expect(escalationRepository.deleteResolved('t-1')).rejects.toThrow('delete failed');
+    });
+  });
+
   describe('getStats', () => {
     it('returns aggregated stats', async () => {
       (mockPool.query as jest.Mock)

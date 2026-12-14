@@ -23,6 +23,20 @@ export const escalationService = {
     return escalationRepository.getStats(tenantId);
   },
 
+  async deleteEscalation(id: string): Promise<boolean> {
+    const deleted = await escalationRepository.deleteById(id);
+    if (deleted) {
+      logger.info({ escalationId: id }, 'Escalation deleted');
+    }
+    return deleted;
+  },
+
+  async deleteResolved(tenantId: string): Promise<number> {
+    const count = await escalationRepository.deleteResolved(tenantId);
+    logger.info({ tenantId, count }, 'Resolved escalations deleted');
+    return count;
+  },
+
   async markResolved(id: string, knowledgeBaseEntryId?: string): Promise<Escalation | null> {
     const updated = await escalationRepository.markResolved(id, knowledgeBaseEntryId);
     if (updated) {

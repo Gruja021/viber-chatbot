@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { MatCardModule } from '@angular/material/card';
@@ -66,11 +66,18 @@ import { Escalation, EscalationStats } from '../../core/models/tenant.model';
       }
 
       <!-- Filter -->
-      <mat-button-toggle-group [value]="filter()" (change)="setFilter($event.value)">
-        <mat-button-toggle value="all">All</mat-button-toggle>
-        <mat-button-toggle value="unresolved">Unresolved</mat-button-toggle>
-        <mat-button-toggle value="resolved">Resolved</mat-button-toggle>
-      </mat-button-toggle-group>
+      <div class="filter-row">
+        <mat-button-toggle-group [value]="filter()" (change)="setFilter($event.value)">
+          <mat-button-toggle value="all">All</mat-button-toggle>
+          <mat-button-toggle value="unresolved">Unresolved</mat-button-toggle>
+          <mat-button-toggle value="resolved">Resolved</mat-button-toggle>
+        </mat-button-toggle-group>
+        @if (hasResolved()) {
+          <button mat-stroked-button color="warn" (click)="deleteAllResolved()">
+            <mat-icon>delete_sweep</mat-icon> Delete All Resolved
+          </button>
+        }
+      </div>
 
       <!-- Escalations Table -->
       <mat-card style="margin-top: 16px;">
@@ -125,6 +132,9 @@ import { Escalation, EscalationStats } from '../../core/models/tenant.model';
                       <mat-icon>library_add</mat-icon>
                     </button>
                   }
+                  <button mat-icon-button color="warn" (click)="deleteEscalation(e)" title="Delete">
+                    <mat-icon>delete</mat-icon>
+                  </button>
                 </td>
               </ng-container>
 
@@ -163,6 +173,7 @@ import { Escalation, EscalationStats } from '../../core/models/tenant.model';
   `,
   styles: [`
     .header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .filter-row { display: flex; align-items: center; gap: 16px; }
     .stats-grid { display: flex; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
     .stat-card { min-width: 140px; text-align: center; }
     .stat-card.warn .stat-value { color: #ff9800; }
@@ -184,6 +195,7 @@ export class TenantEscalationsComponent implements OnInit {
   stats = signal<EscalationStats | null>(null);
   loading = signal(true);
   filter = signal<string>('all');
+  hasResolved = computed(() => this.escalations().some(e => e.resolved));
   displayedColumns = ['escalation_type', 'reason', 'user_message', 'created_at', 'resolved', 'actions'];
   reasonColumns = ['reason', 'count', 'escalation_type'];
 
@@ -208,6 +220,37 @@ export class TenantEscalationsComponent implements OnInit {
   setFilter(value: string): void {
     this.filter.set(value);
     this.loadEscalations();
+  }
+
+  deleteEscalation(escalation: Escalation): void {
+    if (!confirm('Are you sure you want to delete this escalation?')) return;
+
+    this.escalationService.deleteEscalation(this.tenantId, escalation.id).subscribe({
+      next: () => {
+        this.escalations.update(list => list.filter(e => e.id !== escalation.id));
+        this.loadStats();
+        this.snackBar.open('Escalation deleted', 'OK', { duration: 3000 });
+      },
+      error: () => {
+        this.snackBar.open('Failed to delete escalation', 'OK', { duration: 3000 });
+      },
+    });
+  }
+
+  deleteAllResolved(): void {
+    const resolvedCount = this.escalations().filter(e => e.resolved).length;
+    if (!confirm(`Delete ${resolvedCount} resolved escalation(s)?`)) return;
+
+    this.escalationService.deleteResolved(this.tenantId).subscribe({
+      next: (result) => {
+        this.loadEscalations();
+        this.loadStats();
+        this.snackBar.open(`${result.deleted} resolved escalation(s) deleted`, 'OK', { duration: 3000 });
+      },
+      error: () => {
+        this.snackBar.open('Failed to delete resolved escalations', 'OK', { duration: 3000 });
+      },
+    });
   }
 
   resolve(escalation: Escalation): void {

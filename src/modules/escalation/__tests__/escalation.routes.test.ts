@@ -198,6 +198,125 @@ describe('escalation.routes', () => {
     });
   });
 
+  describe('DELETE /api/tenants/:id/escalations/resolved', () => {
+    it('returns 200 with deleted count', async () => {
+      mockService.deleteResolved.mockResolvedValue(3);
+
+      const res = await request(app)
+        .delete('/api/tenants/t-1/escalations/resolved')
+        .set('Authorization', AUTH_HEADER);
+
+      expect(res.status).toBe(200);
+      expect(res.body.deleted).toBe(3);
+      expect(mockService.deleteResolved).toHaveBeenCalledWith('t-1');
+    });
+
+    it('returns 401 without auth', async () => {
+      const res = await request(app).delete('/api/tenants/t-1/escalations/resolved');
+      expect(res.status).toBe(401);
+    });
+
+    it('returns 404 when tenant not found', async () => {
+      mockTenantService.getPublicById.mockResolvedValue(null);
+
+      const res = await request(app)
+        .delete('/api/tenants/t-1/escalations/resolved')
+        .set('Authorization', AUTH_HEADER);
+      expect(res.status).toBe(404);
+    });
+
+    it('returns 0 when no resolved escalations', async () => {
+      mockService.deleteResolved.mockResolvedValue(0);
+
+      const res = await request(app)
+        .delete('/api/tenants/t-1/escalations/resolved')
+        .set('Authorization', AUTH_HEADER);
+
+      expect(res.status).toBe(200);
+      expect(res.body.deleted).toBe(0);
+    });
+
+    it('handles service error gracefully', async () => {
+      mockService.deleteResolved.mockRejectedValue(new Error('DB error'));
+
+      const res = await request(app)
+        .delete('/api/tenants/t-1/escalations/resolved')
+        .set('Authorization', AUTH_HEADER);
+
+      expect(res.status).toBeGreaterThanOrEqual(500);
+    });
+  });
+
+  describe('DELETE /api/tenants/:id/escalations/:eid', () => {
+    it('returns 204 on successful delete', async () => {
+      mockRepo.findById.mockResolvedValue(mockEscalation);
+      mockService.deleteEscalation.mockResolvedValue(true);
+
+      const res = await request(app)
+        .delete('/api/tenants/t-1/escalations/e-1')
+        .set('Authorization', AUTH_HEADER);
+
+      expect(res.status).toBe(204);
+      expect(mockService.deleteEscalation).toHaveBeenCalledWith('e-1');
+    });
+
+    it('returns 404 when escalation not found', async () => {
+      mockRepo.findById.mockResolvedValue(null);
+
+      const res = await request(app)
+        .delete('/api/tenants/t-1/escalations/e-1')
+        .set('Authorization', AUTH_HEADER);
+
+      expect(res.status).toBe(404);
+    });
+
+    it('returns 404 when escalation belongs to different tenant', async () => {
+      mockRepo.findById.mockResolvedValue({ ...mockEscalation, tenant_id: 'other-tenant' });
+
+      const res = await request(app)
+        .delete('/api/tenants/t-1/escalations/e-1')
+        .set('Authorization', AUTH_HEADER);
+
+      expect(res.status).toBe(404);
+    });
+
+    it('returns 401 without auth', async () => {
+      const res = await request(app).delete('/api/tenants/t-1/escalations/e-1');
+      expect(res.status).toBe(401);
+    });
+
+    it('returns 404 when tenant not found', async () => {
+      mockTenantService.getPublicById.mockResolvedValue(null);
+
+      const res = await request(app)
+        .delete('/api/tenants/t-1/escalations/e-1')
+        .set('Authorization', AUTH_HEADER);
+
+      expect(res.status).toBe(404);
+    });
+
+    it('does not call deleteEscalation when not found', async () => {
+      mockRepo.findById.mockResolvedValue(null);
+
+      await request(app)
+        .delete('/api/tenants/t-1/escalations/e-1')
+        .set('Authorization', AUTH_HEADER);
+
+      expect(mockService.deleteEscalation).not.toHaveBeenCalled();
+    });
+
+    it('handles service error gracefully', async () => {
+      mockRepo.findById.mockResolvedValue(mockEscalation);
+      mockService.deleteEscalation.mockRejectedValue(new Error('delete failed'));
+
+      const res = await request(app)
+        .delete('/api/tenants/t-1/escalations/e-1')
+        .set('Authorization', AUTH_HEADER);
+
+      expect(res.status).toBeGreaterThanOrEqual(500);
+    });
+  });
+
   describe('PATCH /api/tenants/:id/escalations/:eid', () => {
     it('returns 404 when escalation not found', async () => {
       mockRepo.findById.mockResolvedValue(null);

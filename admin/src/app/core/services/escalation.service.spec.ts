@@ -169,4 +169,42 @@ describe('EscalationService', () => {
     expect(req.request.url).toBe('/api/tenants/abc-123/escalations');
     req.flush([]);
   });
+
+  it('should DELETE single escalation', () => {
+    service.deleteEscalation('tenant-1', 'e-1').subscribe();
+    const req = httpTesting.expectOne('/api/tenants/tenant-1/escalations/e-1');
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('should DELETE resolved escalations', () => {
+    service.deleteResolved('tenant-1').subscribe(r => expect(r.deleted).toBe(5));
+    const req = httpTesting.expectOne('/api/tenants/tenant-1/escalations/resolved');
+    expect(req.request.method).toBe('DELETE');
+    req.flush({ deleted: 5 });
+  });
+
+  it('should propagate error on deleteEscalation failure', () => {
+    let errorCaught = false;
+    service.deleteEscalation('tenant-1', 'e-1').subscribe({
+      error: () => { errorCaught = true; },
+    });
+    httpTesting.expectOne('/api/tenants/tenant-1/escalations/e-1').flush(
+      { error: 'Not found' },
+      { status: 404, statusText: 'Not Found' }
+    );
+    expect(errorCaught).toBeTrue();
+  });
+
+  it('should propagate error on deleteResolved failure', () => {
+    let errorCaught = false;
+    service.deleteResolved('tenant-1').subscribe({
+      error: () => { errorCaught = true; },
+    });
+    httpTesting.expectOne('/api/tenants/tenant-1/escalations/resolved').flush(
+      { error: 'Error' },
+      { status: 500, statusText: 'Error' }
+    );
+    expect(errorCaught).toBeTrue();
+  });
 });

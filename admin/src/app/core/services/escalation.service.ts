@@ -26,4 +26,12 @@ export class EscalationService {
     if (knowledgeBaseEntryId) body['knowledge_base_entry_id'] = knowledgeBaseEntryId;
     return this.http.patch<Escalation>(`${this.baseUrl}/api/tenants/${tenantId}/escalations/${escalationId}`, body);
   }
+
+  deleteEscalation(tenantId: string, id: string): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/api/tenants/${tenantId}/escalations/${id}`);
+  }
+
+  deleteResolved(tenantId: string): Observable<{ deleted: number }> {
+    return this.http.delete<{ deleted: number }>(`${this.baseUrl}/api/tenants/${tenantId}/escalations/resolved`);
+  }
 }

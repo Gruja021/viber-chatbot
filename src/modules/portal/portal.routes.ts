@@ -177,6 +177,33 @@ router.get('/escalations/stats', async (req: Request, res: Response, next: NextF
   }
 });
 
+// DELETE /api/portal/escalations/resolved
+router.delete('/escalations/resolved', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const count = await escalationService.deleteResolved(req.tenantAuth!.tenantId);
+    res.json({ deleted: count });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// DELETE /api/portal/escalations/:eid
+router.delete('/escalations/:eid', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const tenantId = req.tenantAuth!.tenantId;
+    const existing = await escalationRepository.findById(req.params.eid as string);
+    if (!existing || existing.tenant_id !== tenantId) {
+      res.status(404).json({ error: 'Escalation not found' });
+      return;
+    }
+
+    await escalationService.deleteEscalation(req.params.eid as string);
+    res.status(204).send();
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.patch('/escalations/:eid', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const tenantId = req.tenantAuth!.tenantId;

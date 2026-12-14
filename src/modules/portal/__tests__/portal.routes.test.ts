@@ -496,6 +496,106 @@ describe('portal.routes', () => {
     });
   });
 
+  describe('DELETE /api/portal/escalations/resolved', () => {
+    it('returns 200 with deleted count', async () => {
+      mockEscalationService.deleteResolved.mockResolvedValue(3);
+
+      const res = await request(app)
+        .delete('/api/portal/escalations/resolved')
+        .set('Authorization', TENANT_TOKEN);
+
+      expect(res.status).toBe(200);
+      expect(res.body.deleted).toBe(3);
+      expect(mockEscalationService.deleteResolved).toHaveBeenCalledWith('t-1');
+    });
+
+    it('returns 401 without token', async () => {
+      const res = await request(app).delete('/api/portal/escalations/resolved');
+      expect(res.status).toBe(401);
+    });
+
+    it('returns 0 when no resolved escalations', async () => {
+      mockEscalationService.deleteResolved.mockResolvedValue(0);
+
+      const res = await request(app)
+        .delete('/api/portal/escalations/resolved')
+        .set('Authorization', TENANT_TOKEN);
+
+      expect(res.status).toBe(200);
+      expect(res.body.deleted).toBe(0);
+    });
+
+    it('handles service error gracefully', async () => {
+      mockEscalationService.deleteResolved.mockRejectedValue(new Error('DB error'));
+
+      const res = await request(app)
+        .delete('/api/portal/escalations/resolved')
+        .set('Authorization', TENANT_TOKEN);
+
+      expect(res.status).toBeGreaterThanOrEqual(500);
+    });
+  });
+
+  describe('DELETE /api/portal/escalations/:eid', () => {
+    it('returns 204 on successful delete', async () => {
+      mockEscalationRepo.findById.mockResolvedValue({ id: 'e-1', tenant_id: 't-1' } as any);
+      mockEscalationService.deleteEscalation.mockResolvedValue(true);
+
+      const res = await request(app)
+        .delete('/api/portal/escalations/e-1')
+        .set('Authorization', TENANT_TOKEN);
+
+      expect(res.status).toBe(204);
+      expect(mockEscalationService.deleteEscalation).toHaveBeenCalledWith('e-1');
+    });
+
+    it('returns 404 for escalation from different tenant', async () => {
+      mockEscalationRepo.findById.mockResolvedValue({ id: 'e-1', tenant_id: 't-other' } as any);
+
+      const res = await request(app)
+        .delete('/api/portal/escalations/e-1')
+        .set('Authorization', TENANT_TOKEN);
+
+      expect(res.status).toBe(404);
+    });
+
+    it('returns 404 for non-existent escalation', async () => {
+      mockEscalationRepo.findById.mockResolvedValue(null);
+
+      const res = await request(app)
+        .delete('/api/portal/escalations/e-999')
+        .set('Authorization', TENANT_TOKEN);
+
+      expect(res.status).toBe(404);
+    });
+
+    it('returns 401 without token', async () => {
+      const res = await request(app).delete('/api/portal/escalations/e-1');
+      expect(res.status).toBe(401);
+    });
+
+    it('does not call deleteEscalation when not found', async () => {
+      mockEscalationRepo.findById.mockResolvedValue(null);
+
+      await request(app)
+        .delete('/api/portal/escalations/e-1')
+        .set('Authorization', TENANT_TOKEN);
+
+      expect(mockEscalationService.deleteEscalation).not.toHaveBeenCalled();
+    });
+
+    it('handles service error gracefully', async () => {
+      mockEscalationRepo.findById.mockResolvedValue({ id: 'e-1', tenant_id: 't-1' } as any);
+      mockEscalationService.deleteEscalation.mockRejectedValue(new Error('delete failed'));
+
+      const res = await request(app)
+        .delete('/api/portal/escalations/e-1')
+        .set('Authorization', TENANT_TOKEN);
+
+      expect(res.status).toBeGreaterThanOrEqual(500);
+    });
+  });
+
   describe('PATCH /api/portal/escalations/:eid', () => {
     it('returns 404 for escalation from different tenant', async () => {
       mockEscalationRepo.findById.mockResolvedValue({ id: 'e-1', tenant_id: 't-other' } as any);

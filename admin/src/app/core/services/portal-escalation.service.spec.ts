@@ -87,4 +87,42 @@ describe('PortalEscalationService', () => {
     expect(req.request.body).toEqual({ knowledge_base_entry_id: 'kb-99' });
     req.flush({ id: 'e-1', resolved: true });
   });
+
+  it('should DELETE /api/portal/escalations/:id', () => {
+    service.deleteEscalation('e-1').subscribe();
+    const req = httpTesting.expectOne('/api/portal/escalations/e-1');
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('should DELETE /api/portal/escalations/resolved', () => {
+    service.deleteResolved().subscribe(r => expect(r.deleted).toBe(3));
+    const req = httpTesting.expectOne('/api/portal/escalations/resolved');
+    expect(req.request.method).toBe('DELETE');
+    req.flush({ deleted: 3 });
+  });
+
+  it('should propagate error on deleteEscalation failure', () => {
+    let errorCaught = false;
+    service.deleteEscalation('e-1').subscribe({
+      error: () => { errorCaught = true; },
+    });
+    httpTesting.expectOne('/api/portal/escalations/e-1').flush(
+      { error: 'Not found' },
+      { status: 404, statusText: 'Not Found' }
+    );
+    expect(errorCaught).toBeTrue();
+  });
+
+  it('should propagate error on deleteResolved failure', () => {
+    let errorCaught = false;
+    service.deleteResolved().subscribe({
+      error: () => { errorCaught = true; },
+    });
+    httpTesting.expectOne('/api/portal/escalations/resolved').flush(
+      { error: 'Error' },
+      { status: 500, statusText: 'Error' }
+    );
+    expect(errorCaught).toBeTrue();
+  });
 });

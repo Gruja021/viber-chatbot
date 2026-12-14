@@ -27,4 +27,12 @@ export class PortalEscalationService {
     if (knowledgeBaseEntryId) body['knowledge_base_entry_id'] = knowledgeBaseEntryId;
     return this.http.patch<Escalation>(`${this.baseUrl}/api/portal/escalations/${escalationId}`, body);
   }
+
+  deleteEscalation(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/api/portal/escalations/${id}`);
+  }
+
+  deleteResolved(): Observable<{ deleted: number }> {
+    return this.http.delete<{ deleted: number }>(`${this.baseUrl}/api/portal/escalations/resolved`);
+  }
 }

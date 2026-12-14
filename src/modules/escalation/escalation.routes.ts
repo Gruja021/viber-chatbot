@@ -51,6 +51,32 @@ router.get('/stats', async (req: Request, res: Response, next: NextFunction) => 
   }
 });
 
+// DELETE /api/tenants/:id/escalations/resolved
+router.delete('/resolved', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const count = await escalationService.deleteResolved(req.params.id as string);
+    res.json({ deleted: count });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// DELETE /api/tenants/:id/escalations/:eid
+router.delete('/:eid', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const existing = await escalationRepository.findById(req.params.eid as string);
+    if (!existing || existing.tenant_id !== req.params.id as string) {
+      res.status(404).json({ error: 'Escalation not found' });
+      return;
+    }
+
+    await escalationService.deleteEscalation(req.params.eid as string);
+    res.status(204).send();
+  } catch (err) {
+    next(err);
+  }
+});
+
 // PATCH /api/tenants/:id/escalations/:eid
 router.patch('/:eid', async (req: Request, res: Response, next: NextFunction) => {
   try {

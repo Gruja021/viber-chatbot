@@ -158,6 +158,56 @@ describe('escalationService', () => {
     });
   });
 
+  describe('deleteEscalation', () => {
+    it('returns true when deleted', async () => {
+      mockRepo.deleteById.mockResolvedValue(true);
+
+      const result = await escalationService.deleteEscalation('e-1');
+
+      expect(result).toBe(true);
+      expect(mockRepo.deleteById).toHaveBeenCalledWith('e-1');
+    });
+
+    it('returns false when not found', async () => {
+      mockRepo.deleteById.mockResolvedValue(false);
+
+      const result = await escalationService.deleteEscalation('missing');
+
+      expect(result).toBe(false);
+    });
+
+    it('propagates repository errors', async () => {
+      mockRepo.deleteById.mockRejectedValue(new Error('delete failed'));
+
+      await expect(escalationService.deleteEscalation('e-1')).rejects.toThrow('delete failed');
+    });
+  });
+
+  describe('deleteResolved', () => {
+    it('returns count of deleted escalations', async () => {
+      mockRepo.deleteResolved.mockResolvedValue(5);
+
+      const result = await escalationService.deleteResolved('t-1');
+
+      expect(result).toBe(5);
+      expect(mockRepo.deleteResolved).toHaveBeenCalledWith('t-1');
+    });
+
+    it('returns 0 when no resolved escalations', async () => {
+      mockRepo.deleteResolved.mockResolvedValue(0);
+
+      const result = await escalationService.deleteResolved('t-1');
+
+      expect(result).toBe(0);
+    });
+
+    it('propagates repository errors', async () => {
+      mockRepo.deleteResolved.mockRejectedValue(new Error('delete failed'));
+
+      await expect(escalationService.deleteResolved('t-1')).rejects.toThrow('delete failed');
+    });
+  });
+
   describe('markResolved', () => {
     it('marks escalation as resolved', async () => {
       const mockEscalation = { id: 'e-1', resolved: true, resolved_at: new Date() } as any;
