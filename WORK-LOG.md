@@ -4,6 +4,40 @@ Hronološki pregled urađenog posla po datumima.
 
 ---
 
+## 2026-12-15
+- **Feature: WhatsApp Cloud API integracija (četvrti messaging kanal)**
+  - Webhook: `GET/POST /api/whatsapp/webhook` — Meta challenge-response + prijem poruka
+  - Tenant routing po `phone_number_id` iz payload metadata (jedan webhook URL za sve tenante)
+  - WhatsApp service: slanje poruka preko Graph API v21.0
+  - HMAC-SHA256 signature verifikacija dolaznih webhook-ova
+  - Enkripcija `whatsapp_access_token` (BYTEA), `whatsapp_phone_number_id` plaintext
+  - Platform routing u Chatwoot controller i agent timeout listener
+  - Admin dashboard: WhatsApp Phone Number ID + Access Token polja u tenant formi
+  - Migracija: `027_add_whatsapp_support.sql` (kolone + unique partial index)
+  - Env: `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET` (app-level, ne per-tenant)
+  - Test endpoint: `POST /api/whatsapp/test-message` (admin-only)
+  - Testovi: 1420 backend (70 suites), 102 tenant-form frontend testova
+  - **Setup instrukcije:**
+    1. U `.env` na serveru dodati `WHATSAPP_VERIFY_TOKEN` i `WHATSAPP_APP_SECRET`
+    2. Restartovati app kontejner (`docker compose restart app`)
+    3. U admin dashboardu za tenanta uneti WhatsApp Phone Number ID i Access Token
+    4. U Meta Developer Dashboard → WhatsApp → Configuration:
+       - Webhook URL: `https://app.tellvivo.com/api/whatsapp/webhook`
+       - Verify token: vrednost iz `WHATSAPP_VERIFY_TOKEN`
+       - Subscribovati na `messages` polje
+    5. Poslati test poruku na WhatsApp broj → AI odgovara
+- **Feature: Hard-delete za eskalacije (single + bulk)**
+  - Backend: `deleteById` i `deleteResolved` u repository/service
+  - Admin rute: `DELETE /api/tenants/:id/escalations/:eid` i `DELETE /api/tenants/:id/escalations/resolved`
+  - Portal rute: `DELETE /api/portal/escalations/:eid` i `DELETE /api/portal/escalations/resolved`
+  - Frontend: delete dugme po eskalaciji, "Delete All Resolved" bulk akcija sa confirm dialogom
+  - Obe komponente (admin + portal) sa reload liste i statistika nakon brisanja
+  - Testovi: ~45 novih (backend repo/service/routes + frontend services/components)
+- **Fix: Web widget eskalacija slala hardkodiranu poruku umesto tenant custom poruke**
+  - `handleOffHours` i `handleAIFirstMode` sada koriste `web_escalation_message` za web platformu
+  - Handover keyword već koristio custom poruku, sada sva tri scenarija konzistentna
+- Fix: PostgreSQL password desinhronizacija nakon image upgrade-a
+
 ## 2026-12-13
 - **Feature: Self-service Forgot Password za portal korisnike**
   - Backend: `POST /api/portal/forgot-password` i `POST /api/portal/reset-password` endpointi
