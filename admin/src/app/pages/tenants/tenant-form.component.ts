@@ -101,6 +101,24 @@ const DAYS: DayOfWeek[] = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday
                 <mat-label>Telegram Bot Token</mat-label>
                 <input matInput formControlName="telegram_bot_token" type="password" autocomplete="new-password">
               </mat-form-field>
+
+              <mat-divider style="margin: 8px 0 24px;"></mat-divider>
+
+              <mat-form-field appearance="outline" class="full-width">
+                <mat-label>WhatsApp Phone Number ID</mat-label>
+                <input matInput formControlName="whatsapp_phone_number_id"
+                       placeholder="e.g. 123456789012345">
+                <mat-hint>From Meta Developer Dashboard (not a secret)</mat-hint>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="full-width">
+                <mat-label>WhatsApp Access Token</mat-label>
+                <input matInput formControlName="whatsapp_access_token" type="password" autocomplete="new-password"
+                       [placeholder]="hasExistingWhatsAppToken() ? 'Token is configured (leave empty to keep)' : 'Permanent access token from Meta'">
+                @if (hasExistingWhatsAppToken() && !form.get('whatsapp_access_token')?.value) {
+                  <mat-hint>A token is already configured. Enter a new value to replace it.</mat-hint>
+                }
+              </mat-form-field>
             </mat-card-content>
           </mat-card>
 
@@ -426,6 +444,7 @@ export class TenantFormComponent implements OnInit {
   formLoading = signal(false);
   saving = signal(false);
   hasExistingApiKey = signal(false);
+  hasExistingWhatsAppToken = signal(false);
   autoSetupChatwoot = signal(true);
   tenantId = '';
   handoverKeywords: string[] = [];
@@ -438,6 +457,8 @@ export class TenantFormComponent implements OnInit {
     status: ['active'],
     viber_auth_token: [''],
     telegram_bot_token: [''],
+    whatsapp_phone_number_id: [''],
+    whatsapp_access_token: [''],
     system_prompt: [''],
     openai_api_key: [''],
     openai_model: [''],
@@ -537,6 +558,8 @@ export class TenantFormComponent implements OnInit {
       openai_model: raw.openai_model || undefined,
       viber_auth_token: raw.viber_auth_token || undefined,
       telegram_bot_token: raw.telegram_bot_token || undefined,
+      whatsapp_phone_number_id: raw.whatsapp_phone_number_id || undefined,
+      whatsapp_access_token: raw.whatsapp_access_token || undefined,
       chatwoot_account_id: raw.chatwoot_account_id || undefined,
       chatwoot_inbox_id: raw.chatwoot_inbox_id || undefined,
       chatwoot_api_token: raw.chatwoot_api_token || undefined,
@@ -597,12 +620,15 @@ export class TenantFormComponent implements OnInit {
     this.tenantService.getTenant(id).subscribe({
       next: (t) => {
         this.hasExistingApiKey.set(!!t.has_openai_api_key);
+        this.hasExistingWhatsAppToken.set(!!t.has_whatsapp_token);
         this.form.patchValue({
           slug: t.slug,
           firm_name: t.firm_name,
           status: t.status,
           viber_auth_token: '',
           telegram_bot_token: '',
+          whatsapp_phone_number_id: t.whatsapp_phone_number_id || '',
+          whatsapp_access_token: '',
           system_prompt: t.system_prompt || '',
           openai_api_key: '',
           openai_model: t.openai_model || '',

@@ -17,6 +17,8 @@ const makeTenant = (overrides: Partial<Tenant> = {}): Tenant => ({
   firm_name: 'Test Firm',
   viber_auth_token: 'secret-token',
   telegram_bot_token: null,
+  whatsapp_phone_number_id: null,
+  whatsapp_access_token: null,
   database_type: null,
   database_credentials: null,
   system_prompt: 'You are helpful.',
@@ -78,6 +80,7 @@ describe('tenantService', () => {
       const cachedJson = (mockRedis.setex as jest.Mock).mock.calls[0][2];
       const cached = JSON.parse(cachedJson);
       expect(cached).not.toHaveProperty('viber_auth_token');
+      expect(cached).not.toHaveProperty('whatsapp_access_token');
       expect(cached).not.toHaveProperty('chatwoot_api_token');
       expect(cached).not.toHaveProperty('openai_api_key');
     });
@@ -108,6 +111,24 @@ describe('tenantService', () => {
       const result = await tenantService.getBySlug('nonexistent');
       expect(result).toBeNull();
       expect(mockRedis.setex).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getByWhatsAppPhoneNumberId', () => {
+    it('delegates to repository findByWhatsAppPhoneNumberId', async () => {
+      const tenant = makeTenant({ whatsapp_phone_number_id: '123456789' });
+      mockRepo.findByWhatsAppPhoneNumberId.mockResolvedValue(tenant);
+
+      const result = await tenantService.getByWhatsAppPhoneNumberId('123456789');
+      expect(result).toEqual(tenant);
+      expect(mockRepo.findByWhatsAppPhoneNumberId).toHaveBeenCalledWith('123456789');
+    });
+
+    it('returns null when no tenant matches', async () => {
+      mockRepo.findByWhatsAppPhoneNumberId.mockResolvedValue(null);
+
+      const result = await tenantService.getByWhatsAppPhoneNumberId('nonexistent');
+      expect(result).toBeNull();
     });
   });
 
@@ -220,6 +241,7 @@ describe('tenantService', () => {
       const result = await tenantService.create({ slug: 'x', firm_name: 'X' });
       expect(result).not.toHaveProperty('viber_auth_token');
       expect(result).not.toHaveProperty('telegram_bot_token');
+      expect(result).not.toHaveProperty('whatsapp_access_token');
       expect(result).not.toHaveProperty('database_credentials');
       expect(result).not.toHaveProperty('chatwoot_api_token');
       expect(result).not.toHaveProperty('openai_api_key');
@@ -268,6 +290,30 @@ describe('tenantService', () => {
 
       const result = await tenantService.create({ slug: 'x', firm_name: 'X' });
       expect(result).toHaveProperty('has_telegram_token', false);
+    });
+
+    it('includes has_whatsapp_token=true when token is set', async () => {
+      const tenant = makeTenant({ whatsapp_access_token: 'wa-token' });
+      mockRepo.create.mockResolvedValue(tenant);
+
+      const result = await tenantService.create({ slug: 'x', firm_name: 'X' });
+      expect(result).toHaveProperty('has_whatsapp_token', true);
+    });
+
+    it('includes has_whatsapp_token=false when token is null', async () => {
+      const tenant = makeTenant({ whatsapp_access_token: null });
+      mockRepo.create.mockResolvedValue(tenant);
+
+      const result = await tenantService.create({ slug: 'x', firm_name: 'X' });
+      expect(result).toHaveProperty('has_whatsapp_token', false);
+    });
+
+    it('includes whatsapp_phone_number_id in public tenant', async () => {
+      const tenant = makeTenant({ whatsapp_phone_number_id: '123456789' });
+      mockRepo.create.mockResolvedValue(tenant);
+
+      const result = await tenantService.create({ slug: 'x', firm_name: 'X' });
+      expect(result).toHaveProperty('whatsapp_phone_number_id', '123456789');
     });
 
     it('includes has_openai_api_key=true when key is set', async () => {

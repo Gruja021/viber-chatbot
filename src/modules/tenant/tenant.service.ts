@@ -20,6 +20,8 @@ interface TenantCacheEntry {
   has_openai_api_key: boolean;
   has_viber_token: boolean;
   has_telegram_token: boolean;
+  has_whatsapp_token: boolean;
+  whatsapp_phone_number_id: string | null;
   has_chatwoot_api_token: boolean;
   chatwoot_account_id: number | null;
   chatwoot_inbox_id: number | null;
@@ -56,6 +58,8 @@ function toCacheEntry(tenant: Tenant): TenantCacheEntry {
     has_openai_api_key: !!tenant.openai_api_key,
     has_viber_token: !!tenant.viber_auth_token,
     has_telegram_token: !!tenant.telegram_bot_token,
+    has_whatsapp_token: !!tenant.whatsapp_access_token,
+    whatsapp_phone_number_id: tenant.whatsapp_phone_number_id,
     has_chatwoot_api_token: !!tenant.chatwoot_api_token,
     chatwoot_account_id: tenant.chatwoot_account_id,
     chatwoot_inbox_id: tenant.chatwoot_inbox_id,
@@ -88,6 +92,8 @@ function toPublic(tenant: Tenant): TenantPublic {
     firm_name: tenant.firm_name,
     has_viber_token: !!tenant.viber_auth_token,
     has_telegram_token: !!tenant.telegram_bot_token,
+    has_whatsapp_token: !!tenant.whatsapp_access_token,
+    whatsapp_phone_number_id: tenant.whatsapp_phone_number_id,
     database_type: tenant.database_type,
     has_database_credentials: !!tenant.database_credentials,
     system_prompt: tenant.system_prompt,
@@ -198,6 +204,10 @@ export const tenantService = {
 
     logger.info({ tenantId: id }, 'Tenant updated');
     return toPublic(updated);
+  },
+
+  async getByWhatsAppPhoneNumberId(phoneNumberId: string): Promise<Tenant | null> {
+    return tenantRepository.findByWhatsAppPhoneNumberId(phoneNumberId);
   },
 
   async getByChatwootAccountId(chatwootAccountId: number): Promise<Tenant | null> {

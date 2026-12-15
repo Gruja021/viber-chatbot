@@ -7,6 +7,7 @@ process.env.REDIS_URL = 'redis://localhost:6379';
 process.env.NODE_ENV = 'test';
 process.env.OPENAI_API_KEY = 'sk-test-key';
 process.env.JWT_SECRET = 'test-jwt-secret-key-for-testing';
+process.env.WHATSAPP_VERIFY_TOKEN = 'test-whatsapp-verify-token';
 
 // Mock database pool
 jest.mock('../config/database', () => {

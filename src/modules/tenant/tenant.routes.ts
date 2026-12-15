@@ -167,7 +167,9 @@ router.post('/', async (req: Request, res: Response, next: NextFunction) => {
     res.status(201).json(tenant);
   } catch (err: any) {
     if (err.code === '23505') {
-      res.status(409).json({ error: 'Tenant with this slug or viber_auth_token already exists' });
+      const detail = err.detail || '';
+      const field = detail.includes('whatsapp_phone_number_id') ? 'whatsapp_phone_number_id' : 'slug or viber_auth_token';
+      res.status(409).json({ error: `Tenant with this ${field} already exists` });
       return;
     }
     next(err);
@@ -193,7 +195,13 @@ router.put('/:id', async (req: Request, res: Response, next: NextFunction) => {
       return;
     }
     res.json(tenant);
-  } catch (err) {
+  } catch (err: any) {
+    if (err.code === '23505') {
+      const detail = err.detail || '';
+      const field = detail.includes('whatsapp_phone_number_id') ? 'whatsapp_phone_number_id' : 'slug or viber_auth_token';
+      res.status(409).json({ error: `Tenant with this ${field} already exists` });
+      return;
+    }
     next(err);
   }
 });

@@ -4,6 +4,7 @@ import { conversationService } from '../conversation/conversation.service';
 import { agentTimeoutService } from '../agent-timeout/agent-timeout.service';
 import { viberService } from '../webhook/viber.service';
 import { telegramService } from '../webhook/telegram.service';
+import { whatsappService } from '../webhook/whatsapp.service';
 import { webChatService } from '../web-chat/web-chat.service';
 import { tenantService } from '../tenant/tenant.service';
 import { chatwootService } from './chatwoot.service';
@@ -85,6 +86,13 @@ export async function handleChatwootWebhook(req: Request, res: Response) {
     // Forward agent message to the correct platform
     if (conversation.platform === 'web') {
       webChatService.sendMessage(tenant.id, conversation.platform_user_id, content, 'agent');
+    } else if (conversation.platform === 'whatsapp' && tenant.whatsapp_access_token && tenant.whatsapp_phone_number_id) {
+      await whatsappService.sendTextMessage(
+        tenant.whatsapp_access_token,
+        tenant.whatsapp_phone_number_id,
+        conversation.platform_user_id,
+        content
+      );
     } else if (conversation.platform === 'telegram' && tenant.telegram_bot_token) {
       await telegramService.sendTextMessage(
         tenant.telegram_bot_token,

@@ -1,4 +1,4 @@
-export type Platform = 'viber' | 'telegram' | 'web';
+export type Platform = 'viber' | 'telegram' | 'web' | 'whatsapp';
 
 export interface PlatformSender {
   platform: Platform;

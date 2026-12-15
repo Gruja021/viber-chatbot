@@ -3,6 +3,7 @@ import { conversationService } from '../../conversation/conversation.service';
 import { agentTimeoutService } from '../../agent-timeout/agent-timeout.service';
 import { viberService } from '../../webhook/viber.service';
 import { telegramService } from '../../webhook/telegram.service';
+import { whatsappService } from '../../webhook/whatsapp.service';
 import { webChatService } from '../../web-chat/web-chat.service';
 import { tenantService } from '../../tenant/tenant.service';
 import { chatwootService } from '../chatwoot.service';
@@ -11,6 +12,9 @@ jest.mock('../../conversation/conversation.service');
 jest.mock('../../agent-timeout/agent-timeout.service');
 jest.mock('../../webhook/viber.service');
 jest.mock('../../webhook/telegram.service');
+jest.mock('../../webhook/whatsapp.service', () => ({
+  whatsappService: { sendTextMessage: jest.fn() },
+}));
 jest.mock('../../web-chat/web-chat.service');
 jest.mock('../../tenant/tenant.service');
 jest.mock('../chatwoot.service');
@@ -19,6 +23,7 @@ const mockConversationService = conversationService as jest.Mocked<typeof conver
 const mockAgentTimeoutService = agentTimeoutService as jest.Mocked<typeof agentTimeoutService>;
 const mockViberService = viberService as jest.Mocked<typeof viberService>;
 const mockTelegramService = telegramService as jest.Mocked<typeof telegramService>;
+const mockWhatsAppService = whatsappService as jest.Mocked<typeof whatsappService>;
 const mockWebChatService = webChatService as jest.Mocked<typeof webChatService>;
 const mockTenantService = tenantService as jest.Mocked<typeof tenantService>;
 const mockChatwootService = chatwootService as jest.Mocked<typeof chatwootService>;
@@ -251,6 +256,62 @@ describe('chatwoot.webhook.controller', () => {
     expect(mockTelegramService.sendTextMessage).not.toHaveBeenCalled();
     expect(mockConversationService.addMessage).toHaveBeenCalledWith(
       'conv-3', 'assistant', 'Web agent reply', null, { source: 'chatwoot_agent' }
+    );
+  });
+
+  it('processes agent response for WhatsApp: forwards via whatsappService', async () => {
+    const conversation = {
+      id: 'conv-4',
+      tenant_id: 't-1',
+      platform: 'whatsapp' as const,
+      platform_user_id: '381601234567',
+      platform_user_name: 'WA User',
+      chatwoot_conversation_id: 88,
+      is_handover: false,
+      handover_until: null,
+      pending_agent_response: true,
+      agent_routed_at: new Date(),
+      conversation_status: 'pending_human',
+      created_at: new Date(),
+      updated_at: new Date(),
+    };
+
+    const tenant = {
+      id: 't-1',
+      slug: 'test',
+      firm_name: 'Test Firm',
+      viber_auth_token: null,
+      telegram_bot_token: null,
+      whatsapp_access_token: 'wa-token',
+      whatsapp_phone_number_id: '123456789',
+    };
+
+    mockTenantService.getByChatwootAccountId.mockResolvedValue(tenant as any);
+    mockConversationService.findByChatwootConversationId.mockResolvedValue(conversation as any);
+    mockAgentTimeoutService.cancelTimeout.mockResolvedValue(undefined);
+    mockConversationService.clearPendingAgent.mockResolvedValue(undefined);
+    mockConversationService.setStatus.mockResolvedValue(undefined);
+    mockConversationService.invalidateCache.mockResolvedValue(undefined);
+    mockWhatsAppService.sendTextMessage.mockResolvedValue(undefined);
+    mockConversationService.addMessage.mockResolvedValue({} as any);
+
+    const res = makeRes();
+    await handleChatwootWebhook(makeReq({
+      event: 'message_created',
+      message_type: 'outgoing',
+      sender: { type: 'user', name: 'Agent' },
+      account: { id: 1 },
+      conversation: { id: 88 },
+      content: 'WhatsApp agent reply',
+    }), res);
+
+    expect(mockWhatsAppService.sendTextMessage).toHaveBeenCalledWith(
+      'wa-token', '123456789', '381601234567', 'WhatsApp agent reply'
+    );
+    expect(mockViberService.sendTextMessage).not.toHaveBeenCalled();
+    expect(mockTelegramService.sendTextMessage).not.toHaveBeenCalled();
+    expect(mockConversationService.addMessage).toHaveBeenCalledWith(
+      'conv-4', 'assistant', 'WhatsApp agent reply', null, { source: 'chatwoot_agent' }
     );
   });
 

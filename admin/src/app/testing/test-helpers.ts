@@ -14,6 +14,8 @@ export function makeTenant(overrides: Partial<Tenant> = {}): Tenant {
     firm_name: 'Test Company',
     has_viber_token: true,
     has_telegram_token: true,
+    has_whatsapp_token: false,
+    whatsapp_phone_number_id: null,
     database_type: 'google_sheets',
     has_database_credentials: true,
     system_prompt: 'You are a helpful assistant.',

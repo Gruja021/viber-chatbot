@@ -28,6 +28,7 @@ function decryptTenantTokens(tenant: Tenant): Tenant {
     ...tenant,
     viber_auth_token: decryptToken(tenant.viber_auth_token as any),
     telegram_bot_token: decryptToken(tenant.telegram_bot_token as any),
+    whatsapp_access_token: decryptToken(tenant.whatsapp_access_token as any),
     openai_api_key: decryptToken(tenant.openai_api_key as any),
     chatwoot_api_token: decryptToken(tenant.chatwoot_api_token as any),
   };
@@ -63,19 +64,22 @@ export const tenantRepository = {
       : null;
 
     const { rows } = await pool.query<Tenant>(
-      `INSERT INTO tenants (slug, firm_name, viber_auth_token, telegram_bot_token, database_type,
+      `INSERT INTO tenants (slug, firm_name, viber_auth_token, telegram_bot_token,
+        whatsapp_phone_number_id, whatsapp_access_token, database_type,
         database_credentials, system_prompt, openai_api_key, openai_model, chatwoot_account_id,
         chatwoot_inbox_id, chatwoot_api_token, timezone, working_hours, handover_keywords,
         agent_timeout_seconds, session_timeout_hours,
         monthly_credit_limit, per_conversation_message_limit, bonus_credits, credit_limit_message, auto_escalate_media, widget_color,
         widget_bottom_offset, web_agent_timeout_seconds, web_escalation_message)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28)
        RETURNING *`,
       [
         input.slug,
         input.firm_name,
         encryptToken(input.viber_auth_token),
         encryptToken(input.telegram_bot_token),
+        input.whatsapp_phone_number_id || null,
+        encryptToken(input.whatsapp_access_token),
         input.database_type || null,
         encryptedCreds,
         input.system_prompt || 'You are a helpful customer support assistant.',
@@ -123,6 +127,14 @@ export const tenantRepository = {
     if (input.telegram_bot_token !== undefined) {
       fields.push(`telegram_bot_token = $${idx++}`);
       values.push(encryptToken(input.telegram_bot_token));
+    }
+    if (input.whatsapp_phone_number_id !== undefined) {
+      fields.push(`whatsapp_phone_number_id = $${idx++}`);
+      values.push(input.whatsapp_phone_number_id || null);
+    }
+    if (input.whatsapp_access_token !== undefined) {
+      fields.push(`whatsapp_access_token = $${idx++}`);
+      values.push(encryptToken(input.whatsapp_access_token));
     }
     if (input.database_type !== undefined) {
       fields.push(`database_type = $${idx++}`);
@@ -225,6 +237,14 @@ export const tenantRepository = {
     const { rows } = await pool.query<Tenant>(
       `UPDATE tenants SET ${fields.join(', ')} WHERE id = $${idx} RETURNING *`,
       values
+    );
+    return rows[0] ? decryptTenantTokens(rows[0]) : null;
+  },
+
+  async findByWhatsAppPhoneNumberId(phoneNumberId: string): Promise<Tenant | null> {
+    const { rows } = await pool.query<Tenant>(
+      'SELECT * FROM tenants WHERE whatsapp_phone_number_id = $1 AND status = $2',
+      [phoneNumberId, 'active']
     );
     return rows[0] ? decryptTenantTokens(rows[0]) : null;
   },

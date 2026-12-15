@@ -19,6 +19,8 @@ function makeTenant(overrides: Partial<Tenant> = {}): Tenant {
     firm_name: 'Test',
     viber_auth_token: 'token',
     telegram_bot_token: null,
+    whatsapp_phone_number_id: null,
+    whatsapp_access_token: null,
     database_type: null,
     database_credentials: null,
     system_prompt: '',

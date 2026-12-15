@@ -3,6 +3,7 @@ import { conversationService } from '../../conversation/conversation.service';
 import { aiService } from '../../ai/ai.service';
 import { viberService } from '../../webhook/viber.service';
 import { telegramService } from '../../webhook/telegram.service';
+import { whatsappService } from '../../webhook/whatsapp.service';
 import { webChatService } from '../../web-chat/web-chat.service';
 import { chatwootService } from '../../chatwoot/chatwoot.service';
 import { tenantService } from '../../tenant/tenant.service';
@@ -13,6 +14,9 @@ jest.mock('../../conversation/conversation.service');
 jest.mock('../../ai/ai.service');
 jest.mock('../../webhook/viber.service');
 jest.mock('../../webhook/telegram.service');
+jest.mock('../../webhook/whatsapp.service', () => ({
+  whatsappService: { sendTextMessage: jest.fn() },
+}));
 jest.mock('../../web-chat/web-chat.service');
 jest.mock('../../chatwoot/chatwoot.service');
 jest.mock('../../tenant/tenant.service');
@@ -38,6 +42,7 @@ const mockConversationService = conversationService as jest.Mocked<typeof conver
 const mockAiService = aiService as jest.Mocked<typeof aiService>;
 const mockViberService = viberService as jest.Mocked<typeof viberService>;
 const mockTelegramService = telegramService as jest.Mocked<typeof telegramService>;
+const mockWhatsAppService = whatsappService as jest.Mocked<typeof whatsappService>;
 const mockWebChatService = webChatService as jest.Mocked<typeof webChatService>;
 const mockChatwootService = chatwootService as jest.Mocked<typeof chatwootService>;
 const mockTenantService = tenantService as jest.Mocked<typeof tenantService>;
@@ -257,6 +262,68 @@ describe('agent-timeout.listener', () => {
       );
       expect(mockViberService.sendTextMessage).not.toHaveBeenCalled();
       expect(mockTelegramService.sendTextMessage).not.toHaveBeenCalled();
+    });
+
+    it('full AI fallback flow for WhatsApp: sends via whatsappService', async () => {
+      const whatsappTimeoutData = {
+        ...timeoutData,
+        platform: 'whatsapp' as const,
+        platformUserId: '381601234567',
+      };
+      const whatsappTenant = {
+        ...tenant,
+        whatsapp_access_token: 'wa-token',
+        whatsapp_phone_number_id: '123456789',
+      };
+
+      mockAgentTimeout.getTimeoutData.mockResolvedValue(whatsappTimeoutData);
+      mockConversationService.clearPendingAgent.mockResolvedValue(undefined);
+      mockConversationService.setStatus.mockResolvedValue(undefined);
+      mockConversationService.invalidateCache.mockResolvedValue(undefined);
+      mockTenantService.getById.mockResolvedValue(whatsappTenant as any);
+      mockConversationService.getRecentMessages.mockResolvedValue([]);
+      mockAiService.generateResponse.mockResolvedValue({ text: 'WA AI fallback', shouldEscalate: false, usedDatabaseSearch: false, tokenUsage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 } });
+      mockWhatsAppService.sendTextMessage.mockResolvedValue(undefined);
+      mockConversationService.addMessage.mockResolvedValue({} as any);
+
+      await messageHandler('__keyevent@0__:expired', 'agent_timeout:conv-1');
+
+      expect(mockWhatsAppService.sendTextMessage).toHaveBeenCalledWith(
+        'wa-token', '123456789', '381601234567', 'WA AI fallback'
+      );
+      expect(mockViberService.sendTextMessage).not.toHaveBeenCalled();
+      expect(mockTelegramService.sendTextMessage).not.toHaveBeenCalled();
+    });
+
+    it('sends fallback over WhatsApp when credit limit reached on timeout', async () => {
+      const whatsappTimeoutData = {
+        ...timeoutData,
+        platform: 'whatsapp' as const,
+        platformUserId: '381601234567',
+      };
+      const whatsappTenant = {
+        ...tenant,
+        whatsapp_access_token: 'wa-token',
+        whatsapp_phone_number_id: '123456789',
+      };
+
+      mockAgentTimeout.getTimeoutData.mockResolvedValue(whatsappTimeoutData);
+      mockConversationService.clearPendingAgent.mockResolvedValue(undefined);
+      mockConversationService.setStatus.mockResolvedValue(undefined);
+      mockConversationService.invalidateCache.mockResolvedValue(undefined);
+      mockTenantService.getById.mockResolvedValue(whatsappTenant as any);
+      mockWhatsAppService.sendTextMessage.mockResolvedValue(undefined);
+      mockConversationService.addMessage.mockResolvedValue({} as any);
+      mockAiCredits.checkCredits.mockResolvedValue({ allowed: false, reason: 'Limit dostignut' });
+
+      await messageHandler('__keyevent@0__:expired', 'agent_timeout:conv-1');
+
+      expect(mockAiService.generateResponse).not.toHaveBeenCalled();
+      expect(mockWhatsAppService.sendTextMessage).toHaveBeenCalledWith(
+        'wa-token', '123456789', '381601234567', 'Limit dostignut'
+      );
+      expect(mockViberService.sendTextMessage).not.toHaveBeenCalled();
+      expect(mockConversationService.setStatus).toHaveBeenCalledWith('conv-1', 'human_active');
     });
 
     it('sets human_active when AI escalates after timeout', async () => {

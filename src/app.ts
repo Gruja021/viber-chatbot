@@ -13,6 +13,7 @@ import { analyticsRoutes } from './modules/analytics/analytics.routes';
 import { webhookRoutes } from './modules/webhook/webhook.routes';
 import { chatwootWebhookRoutes } from './modules/chatwoot/chatwoot.webhook.routes';
 import { telegramRoutes } from './modules/webhook/telegram.routes';
+import { whatsappRoutes } from './modules/webhook/whatsapp.routes';
 import { webRoutes } from './modules/web-chat/web.routes';
 import { portalRoutes } from './modules/portal/portal.routes';
 import { checkDatabaseConnection } from './config/database';
@@ -31,8 +32,15 @@ app.use(cors({
   credentials: true,
 }));
 
-// Raw body capture for Viber signature verification — must come before express.json()
+// Raw body capture for signature verification — must come before express.json()
 app.use('/api/viber', express.json({
+  limit: '100kb',
+  verify: (req: express.Request, _res, buf) => {
+    req.rawBody = buf;
+  },
+}));
+
+app.use('/api/whatsapp', express.json({
   limit: '100kb',
   verify: (req: express.Request, _res, buf) => {
     req.rawBody = buf;
@@ -78,6 +86,7 @@ app.use('/api/tenants/:id/analytics', apiRateLimiter, analyticsRoutes);
 app.use('/api/viber/webhook', webhookRateLimiter);
 app.use('/api/viber', webhookRoutes);
 app.use('/api/telegram', webhookRateLimiter, telegramRoutes);
+app.use('/api/whatsapp', webhookRateLimiter, whatsappRoutes);
 app.use('/api/chatwoot', webhookRateLimiter, chatwootWebhookRoutes);
 app.use('/api/web', apiRateLimiter, webRoutes);
 app.use('/api/portal', apiRateLimiter, portalRoutes);

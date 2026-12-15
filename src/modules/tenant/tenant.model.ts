@@ -17,6 +17,8 @@ export interface Tenant {
   firm_name: string;
   viber_auth_token: string | null;
   telegram_bot_token: string | null;
+  whatsapp_phone_number_id: string | null;
+  whatsapp_access_token: string | null;
   database_type: DatabaseType | null;
   database_credentials: Buffer | null;
   system_prompt: string;
@@ -53,6 +55,8 @@ export interface CreateTenantInput {
   firm_name: string;
   viber_auth_token?: string;
   telegram_bot_token?: string;
+  whatsapp_phone_number_id?: string;
+  whatsapp_access_token?: string;
   database_type?: DatabaseType;
   database_credentials?: string; // plaintext JSON, will be encrypted
   system_prompt?: string;
@@ -83,6 +87,8 @@ export interface UpdateTenantInput {
   firm_name?: string;
   viber_auth_token?: string;
   telegram_bot_token?: string;
+  whatsapp_phone_number_id?: string;
+  whatsapp_access_token?: string;
   database_type?: DatabaseType;
   database_credentials?: string;
   system_prompt?: string;
@@ -114,6 +120,8 @@ export interface TenantPublic {
   firm_name: string;
   has_viber_token: boolean;
   has_telegram_token: boolean;
+  has_whatsapp_token: boolean;
+  whatsapp_phone_number_id: string | null;
   database_type: DatabaseType | null;
   has_database_credentials: boolean;
   system_prompt: string;

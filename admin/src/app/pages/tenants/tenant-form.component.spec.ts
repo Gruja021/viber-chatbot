@@ -547,6 +547,7 @@ describe('TenantFormComponent', () => {
 
       expect(component.form.get('viber_auth_token')?.value).toBe('');
       expect(component.form.get('telegram_bot_token')?.value).toBe('');
+      expect(component.form.get('whatsapp_access_token')?.value).toBe('');
       expect(component.form.get('openai_api_key')?.value).toBe('');
       expect(component.form.get('chatwoot_api_token')?.value).toBe('');
     });
@@ -563,6 +564,7 @@ describe('TenantFormComponent', () => {
       const req = httpTesting.expectOne('/api/tenants/tenant-1');
       expect(req.request.body.viber_auth_token).toBeUndefined();
       expect(req.request.body.telegram_bot_token).toBeUndefined();
+      expect(req.request.body.whatsapp_access_token).toBeUndefined();
       expect(req.request.body.openai_api_key).toBeUndefined();
       expect(req.request.body.chatwoot_api_token).toBeUndefined();
       req.flush(makeTenant());
@@ -590,11 +592,13 @@ describe('TenantFormComponent', () => {
       const compiled = fixture.nativeElement as HTMLElement;
       const viberInput = compiled.querySelector('input[formControlName="viber_auth_token"]');
       const telegramInput = compiled.querySelector('input[formControlName="telegram_bot_token"]');
+      const whatsappInput = compiled.querySelector('input[formControlName="whatsapp_access_token"]');
       const openaiInput = compiled.querySelector('input[formControlName="openai_api_key"]');
       const chatwootInput = compiled.querySelector('input[formControlName="chatwoot_api_token"]');
 
       expect(viberInput?.getAttribute('type')).toBe('password');
       expect(telegramInput?.getAttribute('type')).toBe('password');
+      expect(whatsappInput?.getAttribute('type')).toBe('password');
       expect(openaiInput?.getAttribute('type')).toBe('password');
       expect(chatwootInput?.getAttribute('type')).toBe('password');
     });
@@ -964,6 +968,120 @@ describe('TenantFormComponent', () => {
 
       component.form.get('web_agent_timeout_seconds')?.setValue(30);
       expect(component.getWebModeHint()).toContain('30 seconds');
+    });
+  });
+
+  // ---- WhatsApp fields ----
+  describe('WhatsApp fields', () => {
+    it('should have whatsapp form controls', () => {
+      setup(null);
+      fixture.detectChanges();
+
+      expect(component.form.get('whatsapp_phone_number_id')).toBeTruthy();
+      expect(component.form.get('whatsapp_access_token')).toBeTruthy();
+    });
+
+    it('should have empty whatsapp fields initially', () => {
+      setup(null);
+      fixture.detectChanges();
+
+      expect(component.form.get('whatsapp_phone_number_id')?.value).toBe('');
+      expect(component.form.get('whatsapp_access_token')?.value).toBe('');
+    });
+
+    it('should show WhatsApp Phone Number ID label in form', () => {
+      setup(null);
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.textContent).toContain('WhatsApp Phone Number ID');
+    });
+
+    it('should include whatsapp fields in create payload', () => {
+      setup(null);
+      fixture.detectChanges();
+
+      component.form.patchValue({
+        slug: 'wa-co',
+        firm_name: 'WA Co',
+        whatsapp_phone_number_id: '123456789',
+        whatsapp_access_token: 'wa-token-abc',
+      });
+      component.onSubmit();
+
+      const req = httpTesting.expectOne('/api/tenants');
+      expect(req.request.body.whatsapp_phone_number_id).toBe('123456789');
+      expect(req.request.body.whatsapp_access_token).toBe('wa-token-abc');
+      req.flush(makeTenant({ id: 'new-id', slug: 'wa-co' }));
+    });
+
+    it('should load whatsapp_phone_number_id in edit mode', () => {
+      setup('tenant-1');
+      fixture.detectChanges();
+      httpTesting.expectOne('/api/tenants/tenant-1').flush(
+        makeTenant({ whatsapp_phone_number_id: '987654321' })
+      );
+
+      expect(component.form.get('whatsapp_phone_number_id')?.value).toBe('987654321');
+    });
+
+    it('should set hasExistingWhatsAppToken when tenant has token', () => {
+      setup('tenant-1');
+      fixture.detectChanges();
+      httpTesting.expectOne('/api/tenants/tenant-1').flush(
+        makeTenant({ has_whatsapp_token: true })
+      );
+
+      expect(component.hasExistingWhatsAppToken()).toBeTrue();
+      expect(component.form.get('whatsapp_access_token')?.value).toBe('');
+    });
+
+    it('should not set hasExistingWhatsAppToken when tenant has no token', () => {
+      setup('tenant-1');
+      fixture.detectChanges();
+      httpTesting.expectOne('/api/tenants/tenant-1').flush(
+        makeTenant({ has_whatsapp_token: false })
+      );
+
+      expect(component.hasExistingWhatsAppToken()).toBeFalse();
+    });
+
+    it('should not include empty whatsapp_phone_number_id in update payload', () => {
+      setup('tenant-1');
+      fixture.detectChanges();
+      httpTesting.expectOne('/api/tenants/tenant-1').flush(
+        makeTenant({ whatsapp_phone_number_id: '123' })
+      );
+
+      // Clear the phone number ID
+      component.form.patchValue({ whatsapp_phone_number_id: '' });
+      component.onSubmit();
+
+      const req = httpTesting.expectOne('/api/tenants/tenant-1');
+      expect(req.request.body.whatsapp_phone_number_id).toBeUndefined();
+      req.flush(makeTenant());
+    });
+
+    it('should include whatsapp_access_token in update payload when user enters new value', () => {
+      setup('tenant-1');
+      fixture.detectChanges();
+      httpTesting.expectOne('/api/tenants/tenant-1').flush(makeTenant());
+
+      component.form.patchValue({ whatsapp_access_token: 'new-wa-token' });
+      component.onSubmit();
+
+      const req = httpTesting.expectOne('/api/tenants/tenant-1');
+      expect(req.request.body.whatsapp_access_token).toBe('new-wa-token');
+      req.flush(makeTenant());
+    });
+
+    it('should render WhatsApp Phone Number ID as text input (not password)', () => {
+      setup(null);
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      const phoneInput = compiled.querySelector('input[formControlName="whatsapp_phone_number_id"]');
+      expect(phoneInput?.getAttribute('type')).not.toBe('password');
     });
   });
 

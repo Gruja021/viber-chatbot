@@ -34,4 +34,6 @@ export const env = {
   SMTP_PASSWORD: process.env.SMTP_PASSWORD || '',
   MAILER_SENDER_EMAIL: process.env.MAILER_SENDER_EMAIL || '',
   APP_URL: process.env.APP_URL || '',
+  WHATSAPP_VERIFY_TOKEN: process.env.WHATSAPP_VERIFY_TOKEN || '',
+  WHATSAPP_APP_SECRET: process.env.WHATSAPP_APP_SECRET || '',
 } as const;
