@@ -293,6 +293,16 @@ const DAYS: DayOfWeek[] = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday
               <mat-checkbox formControlName="auto_escalate_media">
                 Automatically forward images and files to agent (without AI analysis)
               </mat-checkbox>
+
+              @if (!form.get('auto_escalate_media')?.value) {
+                <mat-form-field appearance="outline" class="full-width" style="margin-top: 16px;">
+                  <mat-label>Media Response Message</mat-label>
+                  <textarea matInput formControlName="media_response_message" rows="3"
+                            maxlength="1000"
+                            placeholder="Nažalost, trenutno ne podržavamo analizu slika i dokumenata..."></textarea>
+                  <mat-hint>Custom message when user sends an image/file. Leave empty for default.</mat-hint>
+                </mat-form-field>
+              }
             </mat-card-content>
           </mat-card>
 
@@ -472,6 +482,7 @@ export class TenantFormComponent implements OnInit {
     bonus_credits: [0],
     credit_limit_message: [''],
     auto_escalate_media: [true],
+    media_response_message: [''],
     widget_color: ['', [Validators.pattern(/^#[0-9A-Fa-f]{6}$/)]],
     widget_bottom_offset: [null, [Validators.min(0), Validators.max(500)]],
     web_agent_timeout_seconds: [0, [Validators.min(0), Validators.max(86400)]],
@@ -570,6 +581,7 @@ export class TenantFormComponent implements OnInit {
       bonus_credits: raw.bonus_credits ?? 0,
       credit_limit_message: raw.credit_limit_message || null,
       auto_escalate_media: raw.auto_escalate_media,
+      media_response_message: raw.media_response_message || null,
       widget_color: raw.widget_color || null,
       widget_bottom_offset: raw.widget_bottom_offset !== null && raw.widget_bottom_offset !== '' ? Number(raw.widget_bottom_offset) : null,
       web_agent_timeout_seconds: raw.web_agent_timeout_seconds ?? 0,
@@ -642,6 +654,7 @@ export class TenantFormComponent implements OnInit {
           bonus_credits: t.bonus_credits ?? 0,
           credit_limit_message: t.credit_limit_message || '',
           auto_escalate_media: t.auto_escalate_media ?? true,
+          media_response_message: t.media_response_message || '',
           widget_color: t.widget_color || '',
           widget_bottom_offset: t.widget_bottom_offset ?? null,
           web_agent_timeout_seconds: t.web_agent_timeout_seconds ?? 0,

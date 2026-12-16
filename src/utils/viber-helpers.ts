@@ -9,6 +9,8 @@ export interface ViberMessage {
   text?: string;
   media?: string;
   thumbnail?: string;
+  file_name?: string;
+  file_size?: number;
 }
 
 export interface ViberWebhookEvent {
@@ -46,4 +48,22 @@ export function getTextContent(payload: ViberWebhookEvent): string | null {
     return payload.message.text;
   }
   return null;
+}
+
+import { MediaInfo } from '../types/media';
+
+const VIBER_MEDIA_TYPES = ['picture', 'file', 'video', 'audio'];
+
+export function getViberMediaInfo(payload: ViberWebhookEvent): MediaInfo | null {
+  const message = payload.message;
+  if (!message || !VIBER_MEDIA_TYPES.includes(message.type)) {
+    return null;
+  }
+
+  return {
+    type: message.type,
+    url: message.media || null,
+    fileName: message.file_name,
+    fileSize: message.file_size,
+  };
 }

@@ -1,4 +1,4 @@
-export type EscalationType = 'ai_escalation' | 'credit_limit' | 'handover_keyword' | 'off_hours';
+export type EscalationType = 'ai_escalation' | 'credit_limit' | 'handover_keyword' | 'off_hours' | 'media_escalation';
 
 export interface Escalation {
   id: string;

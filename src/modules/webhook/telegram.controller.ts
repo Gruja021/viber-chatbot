@@ -8,7 +8,10 @@ import {
   isTelegramTextMessage,
   getTelegramTextContent,
   getTelegramSenderName,
+  isTelegramMediaMessage,
+  getTelegramMediaInfo,
 } from '../../utils/telegram-helpers';
+import { handleMediaMessage } from './media-handler';
 
 const telegramMessenger: PlatformMessenger = {
   async sendTextMessage(tenant: any, receiverId: string, text: string): Promise<void> {
@@ -27,7 +30,38 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
 
   try {
     if (!isTelegramTextMessage(update)) {
-      logger.info({ tenantSlug: tenant.slug, update }, 'Non-text Telegram message, ignoring');
+      if (isTelegramMediaMessage(update)) {
+        const message = update.message!;
+        const mediaInfo = getTelegramMediaInfo(update);
+        if (mediaInfo) {
+          if (mediaInfo.fileId && tenant.telegram_bot_token) {
+            try {
+              const rawUrl = await telegramService.getFileUrl(tenant.telegram_bot_token, mediaInfo.fileId);
+              // Strip bot token from URL before storing — only keep the file path
+              if (rawUrl) {
+                const pathMatch = rawUrl.match(/\/file\/bot[^/]+\/(.+)$/);
+                mediaInfo.url = pathMatch ? `[Telegram file: ${pathMatch[1]}]` : rawUrl;
+              }
+            } catch (fileErr) {
+              logger.warn({ err: fileErr, tenantSlug: tenant.slug, fileId: mediaInfo.fileId }, 'Failed to resolve Telegram file URL, continuing with fileId only');
+            }
+          }
+          const sender: PlatformSender = {
+            platform: 'telegram',
+            userId: String(message.chat.id),
+            userName: getTelegramSenderName(message),
+          };
+          await handleMediaMessage(
+            tenant,
+            sender,
+            mediaInfo,
+            String(message.message_id),
+            telegramMessenger
+          );
+          return;
+        }
+      }
+      logger.info({ tenantSlug: tenant.slug }, 'Non-text Telegram message, ignoring');
       return;
     }
 

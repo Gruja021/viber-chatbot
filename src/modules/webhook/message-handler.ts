@@ -431,7 +431,7 @@ async function callAIWithCreditCheck(
   return aiResponse;
 }
 
-async function ensureChatwootConversation(
+export async function ensureChatwootConversation(
   tenant: any,
   conversation: any,
   sender: PlatformSender

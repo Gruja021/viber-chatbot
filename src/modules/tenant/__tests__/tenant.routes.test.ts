@@ -951,6 +951,58 @@ describe('tenant.routes integration', () => {
     });
   });
 
+  describe('media_response_message validation', () => {
+    it('accepts valid media_response_message on update', async () => {
+      mockService.update.mockResolvedValue({ ...mockPublicTenant, media_response_message: 'Custom msg' } as any);
+
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ media_response_message: 'Custom msg' });
+
+      expect(res.status).toBe(200);
+    });
+
+    it('accepts null media_response_message', async () => {
+      mockService.update.mockResolvedValue({ ...mockPublicTenant, media_response_message: null } as any);
+
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ media_response_message: null });
+
+      expect(res.status).toBe(200);
+    });
+
+    it('rejects media_response_message exceeding 1000 characters', async () => {
+      const res = await request(app)
+        .post('/api/tenants')
+        .set('Authorization', AUTH_HEADER)
+        .send({
+          slug: 'long-msg',
+          firm_name: 'Long Msg Co',
+          media_response_message: 'x'.repeat(1001),
+        });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('media_response_message');
+    });
+
+    it('rejects non-string media_response_message', async () => {
+      const res = await request(app)
+        .post('/api/tenants')
+        .set('Authorization', AUTH_HEADER)
+        .send({
+          slug: 'bad-type',
+          firm_name: 'Bad Type Co',
+          media_response_message: 123,
+        });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('media_response_message');
+    });
+  });
+
   describe('widget_color validation', () => {
     it('accepts valid hex color', async () => {
       mockService.update.mockResolvedValue({ ...mockPublicTenant, widget_color: '#FF6B35' } as any);

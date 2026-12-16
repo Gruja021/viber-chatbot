@@ -12,7 +12,10 @@ import {
   getWhatsAppSenderName,
   getWhatsAppMessageId,
   getWhatsAppPhoneNumberId,
+  isWhatsAppMediaMessage,
+  getWhatsAppMediaInfo,
 } from '../../utils/whatsapp-helpers';
+import { handleMediaMessage } from './media-handler';
 
 function createWhatsAppMessenger(accessToken: string, phoneNumberId: string): PlatformMessenger {
   return {
@@ -61,6 +64,23 @@ export async function handleWhatsAppWebhook(req: Request, res: Response) {
     }
 
     if (!isWhatsAppTextMessage(payload)) {
+      if (isWhatsAppMediaMessage(payload)) {
+        const mediaInfo = getWhatsAppMediaInfo(payload);
+        if (mediaInfo) {
+          const senderPhone = getWhatsAppSenderPhone(payload);
+          if (senderPhone) {
+            const sender: PlatformSender = {
+              platform: 'whatsapp',
+              userId: senderPhone,
+              userName: getWhatsAppSenderName(payload),
+            };
+            const msgId = getWhatsAppMessageId(payload);
+            const messenger = createWhatsAppMessenger(tenant.whatsapp_access_token!, phoneNumberId);
+            await handleMediaMessage(tenant, sender, mediaInfo, msgId || null, messenger);
+          }
+          return;
+        }
+      }
       logger.info({ tenantSlug: tenant.slug }, 'Non-text WhatsApp message, ignoring');
       return;
     }
@@ -93,7 +113,7 @@ export async function handleWhatsAppWebhook(req: Request, res: Response) {
       tenant,
       sender,
       text,
-      messageId || '',
+      messageId || null,
       messenger
     );
   } catch (err) {

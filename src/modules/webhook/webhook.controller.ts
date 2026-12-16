@@ -9,7 +9,9 @@ import {
   isConversationStarted,
   isWebhookEvent,
   getTextContent,
+  getViberMediaInfo,
 } from '../../utils/viber-helpers';
+import { handleMediaMessage } from './media-handler';
 
 const viberMessenger: PlatformMessenger = {
   async sendTextMessage(tenant: any, receiverId: string, text: string): Promise<void> {
@@ -46,7 +48,23 @@ export async function handleWebhook(req: Request, res: Response) {
     } else if (isMessageEvent(payload) && payload.sender) {
       const textContent = getTextContent(payload);
       if (!textContent) {
-        logger.debug({ tenantSlug: tenant.slug }, 'Non-text message received, ignoring');
+        const mediaInfo = getViberMediaInfo(payload);
+        if (mediaInfo) {
+          const sender: PlatformSender = {
+            platform: 'viber',
+            userId: payload.sender!.id,
+            userName: payload.sender!.name,
+          };
+          await handleMediaMessage(
+            tenant,
+            sender,
+            mediaInfo,
+            payload.message_token ? String(payload.message_token) : null,
+            viberMessenger
+          );
+        } else {
+          logger.debug({ tenantSlug: tenant.slug }, 'Unrecognized message type, ignoring');
+        }
         return;
       }
 

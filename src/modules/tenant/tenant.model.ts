@@ -41,6 +41,7 @@ export interface Tenant {
   per_conversation_message_limit: number | null;
   credit_limit_message: string | null;
   auto_escalate_media: boolean;
+  media_response_message: string | null;
   widget_color: string | null;
   widget_bottom_offset: number | null;
   web_agent_timeout_seconds: number;
@@ -75,6 +76,7 @@ export interface CreateTenantInput {
   bonus_credits?: number;
   credit_limit_message?: string | null;
   auto_escalate_media?: boolean;
+  media_response_message?: string | null;
   widget_color?: string | null;
   widget_bottom_offset?: number | null;
   web_agent_timeout_seconds?: number;
@@ -107,6 +109,7 @@ export interface UpdateTenantInput {
   bonus_credits?: number;
   credit_limit_message?: string | null;
   auto_escalate_media?: boolean;
+  media_response_message?: string | null;
   widget_color?: string | null;
   widget_bottom_offset?: number | null;
   web_agent_timeout_seconds?: number;
@@ -143,6 +146,7 @@ export interface TenantPublic {
   per_conversation_message_limit: number | null;
   credit_limit_message: string | null;
   auto_escalate_media: boolean;
+  media_response_message: string | null;
   widget_color: string | null;
   widget_bottom_offset: number | null;
   web_agent_timeout_seconds: number;

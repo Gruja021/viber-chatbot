@@ -5,6 +5,7 @@ import {
   isUnsubscribed,
   isWebhookEvent,
   getTextContent,
+  getViberMediaInfo,
   ViberWebhookEvent,
 } from '../viber-helpers';
 
@@ -89,6 +90,75 @@ describe('viber-helpers', () => {
     it('returns null when message is missing', () => {
       const event = makeEvent('message');
       expect(getTextContent(event)).toBeNull();
+    });
+  });
+
+  describe('getViberMediaInfo', () => {
+    it('returns media info for picture message', () => {
+      const event = makeEvent('message', {
+        message: { type: 'picture', media: 'http://example.com/img.jpg' },
+      });
+      const info = getViberMediaInfo(event);
+      expect(info).not.toBeNull();
+      expect(info!.type).toBe('picture');
+      expect(info!.url).toBe('http://example.com/img.jpg');
+    });
+
+    it('returns media info for file message', () => {
+      const event = makeEvent('message', {
+        message: { type: 'file', media: 'http://example.com/doc.pdf', file_name: 'doc.pdf', file_size: 2048 },
+      });
+      const info = getViberMediaInfo(event);
+      expect(info).not.toBeNull();
+      expect(info!.type).toBe('file');
+      expect(info!.fileName).toBe('doc.pdf');
+      expect(info!.fileSize).toBe(2048);
+    });
+
+    it('returns media info for video message', () => {
+      const event = makeEvent('message', {
+        message: { type: 'video', media: 'http://example.com/vid.mp4' },
+      });
+      const info = getViberMediaInfo(event);
+      expect(info).not.toBeNull();
+      expect(info!.type).toBe('video');
+    });
+
+    it('returns media info for audio message', () => {
+      const event = makeEvent('message', {
+        message: { type: 'audio', media: 'http://example.com/audio.mp3' },
+      });
+      const info = getViberMediaInfo(event);
+      expect(info).not.toBeNull();
+      expect(info!.type).toBe('audio');
+    });
+
+    it('returns null for text message', () => {
+      const event = makeEvent('message', {
+        message: { type: 'text', text: 'Hello' },
+      });
+      expect(getViberMediaInfo(event)).toBeNull();
+    });
+
+    it('returns null when no message', () => {
+      const event = makeEvent('message');
+      expect(getViberMediaInfo(event)).toBeNull();
+    });
+
+    it('returns null url when media property is undefined', () => {
+      const event = makeEvent('message', {
+        message: { type: 'picture' },
+      });
+      const info = getViberMediaInfo(event);
+      expect(info).not.toBeNull();
+      expect(info!.url).toBeNull();
+    });
+
+    it('returns null for sticker type (not in media types)', () => {
+      const event = makeEvent('message', {
+        message: { type: 'sticker', media: 'http://example.com/sticker.png' },
+      });
+      expect(getViberMediaInfo(event)).toBeNull();
     });
   });
 });

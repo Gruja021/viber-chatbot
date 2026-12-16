@@ -110,6 +110,11 @@ function validateTenantInput(body: Record<string, unknown>, isCreate: boolean): 
       return 'auto_escalate_media must be a boolean';
     }
   }
+  if (body.media_response_message !== undefined && body.media_response_message !== null) {
+    if (typeof body.media_response_message !== 'string' || body.media_response_message.length > 1000) {
+      return 'media_response_message must be a string with max 1000 characters';
+    }
+  }
 
   // Web agent timeout
   if (body.web_agent_timeout_seconds !== undefined) {

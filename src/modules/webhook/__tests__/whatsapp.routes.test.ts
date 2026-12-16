@@ -3,6 +3,7 @@ import { app } from '../../../app';
 import { tenantService } from '../../tenant/tenant.service';
 import { whatsappService } from '../whatsapp.service';
 import * as messageHandler from '../message-handler';
+import * as mediaHandler from '../media-handler';
 
 jest.mock('../../tenant/tenant.service');
 jest.mock('../whatsapp.service', () => {
@@ -15,10 +16,12 @@ jest.mock('../whatsapp.service', () => {
   };
 });
 jest.mock('../message-handler');
+jest.mock('../media-handler');
 
 const mockTenantService = tenantService as jest.Mocked<typeof tenantService>;
 const mockWhatsAppService = whatsappService as jest.Mocked<typeof whatsappService>;
 const mockHandleIncoming = messageHandler.handleIncomingMessage as jest.MockedFunction<typeof messageHandler.handleIncomingMessage>;
+const mockHandleMedia = mediaHandler.handleMediaMessage as jest.MockedFunction<typeof mediaHandler.handleMediaMessage>;
 
 const mockTenant = {
   id: 't-1',
@@ -73,6 +76,7 @@ describe('whatsapp.routes integration', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockHandleIncoming.mockResolvedValue(undefined);
+    mockHandleMedia.mockResolvedValue(undefined);
   });
 
   describe('GET /api/whatsapp/webhook (challenge-response)', () => {
@@ -221,6 +225,95 @@ describe('whatsapp.routes integration', () => {
 
       expect(res.status).toBe(200);
       expect(mockHandleIncoming).not.toHaveBeenCalled();
+    });
+
+    it('routes image messages to handleMediaMessage', async () => {
+      mockTenantService.getByWhatsAppPhoneNumberId.mockResolvedValue(mockTenant as any);
+
+      const imagePayload = {
+        object: 'whatsapp_business_account',
+        entry: [{
+          id: 'entry-1',
+          changes: [{
+            value: {
+              messaging_product: 'whatsapp',
+              metadata: {
+                display_phone_number: '15551234567',
+                phone_number_id: '123456789',
+              },
+              contacts: [{ profile: { name: 'John' }, wa_id: '381601234567' }],
+              messages: [{
+                from: '381601234567',
+                id: 'wamid.img123',
+                timestamp: '1234567890',
+                type: 'image',
+                image: { id: 'media-img-1', mime_type: 'image/jpeg' },
+              }],
+            },
+            field: 'messages',
+          }],
+        }],
+      };
+
+      await request(app)
+        .post('/api/whatsapp/webhook')
+        .send(imagePayload);
+
+      await new Promise(resolve => setTimeout(resolve, 50));
+
+      expect(mockHandleMedia).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          platform: 'whatsapp',
+          userId: '381601234567',
+        }),
+        expect.objectContaining({
+          type: 'image',
+          mediaId: 'media-img-1',
+        }),
+        'wamid.img123',
+        expect.anything()
+      );
+      expect(mockHandleIncoming).not.toHaveBeenCalled();
+    });
+
+    it('does not crash when media message has no sender phone', async () => {
+      mockTenantService.getByWhatsAppPhoneNumberId.mockResolvedValue(mockTenant as any);
+
+      const noSenderPayload = {
+        object: 'whatsapp_business_account',
+        entry: [{
+          id: 'entry-1',
+          changes: [{
+            value: {
+              messaging_product: 'whatsapp',
+              metadata: {
+                display_phone_number: '15551234567',
+                phone_number_id: '123456789',
+              },
+              // No contacts, messages has no from
+              messages: [{
+                from: '',
+                id: 'wamid.img456',
+                timestamp: '1234567890',
+                type: 'image',
+                image: { id: 'media-img-2', mime_type: 'image/png' },
+              }],
+            },
+            field: 'messages',
+          }],
+        }],
+      };
+
+      const res = await request(app)
+        .post('/api/whatsapp/webhook')
+        .send(noSenderPayload);
+
+      expect(res.status).toBe(200);
+
+      await new Promise(resolve => setTimeout(resolve, 50));
+      // getWhatsAppSenderPhone returns empty string (falsy), so handleMediaMessage should NOT be called
+      expect(mockHandleMedia).not.toHaveBeenCalled();
     });
   });
 

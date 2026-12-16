@@ -5,6 +5,8 @@ import {
   getWhatsAppSenderName,
   getWhatsAppMessageId,
   getWhatsAppPhoneNumberId,
+  isWhatsAppMediaMessage,
+  getWhatsAppMediaInfo,
   WhatsAppWebhookPayload,
 } from '../whatsapp-helpers';
 
@@ -140,6 +142,113 @@ describe('whatsapp-helpers', () => {
 
     it('returns null for empty entry', () => {
       expect(getWhatsAppPhoneNumberId({ object: 'whatsapp_business_account', entry: [] })).toBeNull();
+    });
+  });
+
+  describe('isWhatsAppMediaMessage', () => {
+    it('returns true for image message', () => {
+      const payload = makePayload();
+      payload.entry[0].changes[0].value.messages![0].type = 'image';
+      payload.entry[0].changes[0].value.messages![0].text = undefined;
+      (payload.entry[0].changes[0].value.messages![0] as any).image = { id: 'media-1', mime_type: 'image/jpeg' };
+      expect(isWhatsAppMediaMessage(payload)).toBe(true);
+    });
+
+    it('returns true for document message', () => {
+      const payload = makePayload();
+      payload.entry[0].changes[0].value.messages![0].type = 'document';
+      payload.entry[0].changes[0].value.messages![0].text = undefined;
+      (payload.entry[0].changes[0].value.messages![0] as any).document = { id: 'media-2', filename: 'doc.pdf' };
+      expect(isWhatsAppMediaMessage(payload)).toBe(true);
+    });
+
+    it('returns true for video message', () => {
+      const payload = makePayload();
+      payload.entry[0].changes[0].value.messages![0].type = 'video';
+      payload.entry[0].changes[0].value.messages![0].text = undefined;
+      expect(isWhatsAppMediaMessage(payload)).toBe(true);
+    });
+
+    it('returns true for audio message', () => {
+      const payload = makePayload();
+      payload.entry[0].changes[0].value.messages![0].type = 'audio';
+      payload.entry[0].changes[0].value.messages![0].text = undefined;
+      expect(isWhatsAppMediaMessage(payload)).toBe(true);
+    });
+
+    it('returns false for text message', () => {
+      expect(isWhatsAppMediaMessage(makePayload())).toBe(false);
+    });
+
+    it('returns false for status updates', () => {
+      expect(isWhatsAppMediaMessage(makeStatusPayload())).toBe(false);
+    });
+  });
+
+  describe('getWhatsAppMediaInfo', () => {
+    it('returns media info for image message', () => {
+      const payload = makePayload();
+      payload.entry[0].changes[0].value.messages![0].type = 'image';
+      payload.entry[0].changes[0].value.messages![0].text = undefined;
+      (payload.entry[0].changes[0].value.messages![0] as any).image = { id: 'media-1', mime_type: 'image/jpeg' };
+      const info = getWhatsAppMediaInfo(payload);
+      expect(info).not.toBeNull();
+      expect(info!.type).toBe('image');
+      expect(info!.mediaId).toBe('media-1');
+      expect(info!.mimeType).toBe('image/jpeg');
+    });
+
+    it('returns media info for document message', () => {
+      const payload = makePayload();
+      payload.entry[0].changes[0].value.messages![0].type = 'document';
+      payload.entry[0].changes[0].value.messages![0].text = undefined;
+      (payload.entry[0].changes[0].value.messages![0] as any).document = { id: 'media-2', filename: 'report.pdf', mime_type: 'application/pdf' };
+      const info = getWhatsAppMediaInfo(payload);
+      expect(info).not.toBeNull();
+      expect(info!.type).toBe('document');
+      expect(info!.mediaId).toBe('media-2');
+      expect(info!.fileName).toBe('report.pdf');
+    });
+
+    it('returns null for text message', () => {
+      expect(getWhatsAppMediaInfo(makePayload())).toBeNull();
+    });
+
+    it('returns null for status updates', () => {
+      expect(getWhatsAppMediaInfo(makeStatusPayload())).toBeNull();
+    });
+
+    it('returns video info', () => {
+      const payload = makePayload();
+      payload.entry[0].changes[0].value.messages![0].type = 'video';
+      payload.entry[0].changes[0].value.messages![0].text = undefined;
+      (payload.entry[0].changes[0].value.messages![0] as any).video = { id: 'media-vid', mime_type: 'video/mp4' };
+      const info = getWhatsAppMediaInfo(payload);
+      expect(info).not.toBeNull();
+      expect(info!.type).toBe('video');
+      expect(info!.mediaId).toBe('media-vid');
+    });
+
+    it('returns audio info', () => {
+      const payload = makePayload();
+      payload.entry[0].changes[0].value.messages![0].type = 'audio';
+      payload.entry[0].changes[0].value.messages![0].text = undefined;
+      (payload.entry[0].changes[0].value.messages![0] as any).audio = { id: 'media-audio', mime_type: 'audio/ogg' };
+      const info = getWhatsAppMediaInfo(payload);
+      expect(info).not.toBeNull();
+      expect(info!.type).toBe('audio');
+      expect(info!.mediaId).toBe('media-audio');
+    });
+
+    it('handles missing media content object gracefully', () => {
+      const payload = makePayload();
+      payload.entry[0].changes[0].value.messages![0].type = 'image';
+      payload.entry[0].changes[0].value.messages![0].text = undefined;
+      // No image property set at all
+      const info = getWhatsAppMediaInfo(payload);
+      expect(info).not.toBeNull();
+      expect(info!.type).toBe('image');
+      expect(info!.mediaId).toBeUndefined();
     });
   });
 });

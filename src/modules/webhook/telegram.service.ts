@@ -68,6 +68,24 @@ export const telegramService = {
     }
   },
 
+  async getFileUrl(botToken: string, fileId: string): Promise<string | null> {
+    try {
+      const response = await axios.get(`${botUrl(botToken)}/getFile`, {
+        params: { file_id: fileId },
+      });
+
+      if (!response.data.ok || !response.data.result?.file_path) {
+        logger.warn({ fileId }, 'Telegram getFile returned no file_path');
+        return null;
+      }
+
+      return `${TELEGRAM_API_BASE}/file/bot${botToken}/${response.data.result.file_path}`;
+    } catch (err) {
+      logger.error({ err, fileId }, 'Failed to get Telegram file URL');
+      return null;
+    }
+  },
+
   async getMe(botToken: string): Promise<{ id: number; first_name: string; username: string }> {
     try {
       const response = await axios.get(`${botUrl(botToken)}/getMe`);

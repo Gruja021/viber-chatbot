@@ -69,9 +69,9 @@ export const tenantRepository = {
         database_credentials, system_prompt, openai_api_key, openai_model, chatwoot_account_id,
         chatwoot_inbox_id, chatwoot_api_token, timezone, working_hours, handover_keywords,
         agent_timeout_seconds, session_timeout_hours,
-        monthly_credit_limit, per_conversation_message_limit, bonus_credits, credit_limit_message, auto_escalate_media, widget_color,
+        monthly_credit_limit, per_conversation_message_limit, bonus_credits, credit_limit_message, auto_escalate_media, media_response_message, widget_color,
         widget_bottom_offset, web_agent_timeout_seconds, web_escalation_message)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29)
        RETURNING *`,
       [
         input.slug,
@@ -98,6 +98,7 @@ export const tenantRepository = {
         input.bonus_credits ?? 0,
         input.credit_limit_message ?? null,
         input.auto_escalate_media ?? true,
+        input.media_response_message ?? null,
         input.widget_color || null,
         input.widget_bottom_offset ?? null,
         input.web_agent_timeout_seconds ?? 0,
@@ -207,6 +208,10 @@ export const tenantRepository = {
     if (input.auto_escalate_media !== undefined) {
       fields.push(`auto_escalate_media = $${idx++}`);
       values.push(input.auto_escalate_media);
+    }
+    if (input.media_response_message !== undefined) {
+      fields.push(`media_response_message = $${idx++}`);
+      values.push(input.media_response_message);
     }
     if (input.widget_color !== undefined) {
       fields.push(`widget_color = $${idx++}`);

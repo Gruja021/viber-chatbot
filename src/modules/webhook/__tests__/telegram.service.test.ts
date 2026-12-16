@@ -53,6 +53,46 @@ describe('telegramService', () => {
     });
   });
 
+  describe('getFileUrl', () => {
+    it('returns file URL on success', async () => {
+      mockAxios.get.mockResolvedValue({
+        data: { ok: true, result: { file_path: 'photos/file_0.jpg' } },
+      });
+
+      const url = await telegramService.getFileUrl('bot-token', 'file-abc');
+      expect(url).toBe('https://api.telegram.org/file/botbot-token/photos/file_0.jpg');
+      expect(mockAxios.get).toHaveBeenCalledWith(
+        'https://api.telegram.org/botbot-token/getFile',
+        { params: { file_id: 'file-abc' } }
+      );
+    });
+
+    it('returns null when API returns ok: false', async () => {
+      mockAxios.get.mockResolvedValue({
+        data: { ok: false, description: 'Bad Request: invalid file_id' },
+      });
+
+      const url = await telegramService.getFileUrl('bot-token', 'bad-id');
+      expect(url).toBeNull();
+    });
+
+    it('returns null when file_path is missing', async () => {
+      mockAxios.get.mockResolvedValue({
+        data: { ok: true, result: {} },
+      });
+
+      const url = await telegramService.getFileUrl('bot-token', 'file-abc');
+      expect(url).toBeNull();
+    });
+
+    it('returns null on network error', async () => {
+      mockAxios.get.mockRejectedValue(new Error('Network error'));
+
+      const url = await telegramService.getFileUrl('bot-token', 'file-abc');
+      expect(url).toBeNull();
+    });
+  });
+
   describe('getMe', () => {
     it('returns bot info', async () => {
       const botInfo = { id: 123, first_name: 'TestBot', username: 'test_bot' };

@@ -41,6 +41,7 @@ const makeTenant = (overrides: Partial<Tenant> = {}): Tenant => ({
   per_conversation_message_limit: null,
   credit_limit_message: null,
   auto_escalate_media: true,
+  media_response_message: null,
   widget_color: null,
   widget_bottom_offset: null,
   web_agent_timeout_seconds: 0,
@@ -103,6 +104,28 @@ describe('tenantService', () => {
       expect(cached).toHaveProperty('bonus_credits', 10);
       expect(cached).toHaveProperty('per_conversation_message_limit', 5);
       expect(cached).toHaveProperty('auto_escalate_media', false);
+    });
+
+    it('includes media_response_message in cache entry', async () => {
+      const tenant = makeTenant({
+        media_response_message: 'Custom media msg',
+      });
+      mockRepo.findBySlug.mockResolvedValue(tenant);
+
+      await tenantService.getBySlug('test-tenant');
+      const cachedJson = (mockRedis.setex as jest.Mock).mock.calls[0][2];
+      const cached = JSON.parse(cachedJson);
+      expect(cached).toHaveProperty('media_response_message', 'Custom media msg');
+    });
+
+    it('includes null media_response_message in cache entry when unset', async () => {
+      const tenant = makeTenant();
+      mockRepo.findBySlug.mockResolvedValue(tenant);
+
+      await tenantService.getBySlug('test-tenant');
+      const cachedJson = (mockRedis.setex as jest.Mock).mock.calls[0][2];
+      const cached = JSON.parse(cachedJson);
+      expect(cached).toHaveProperty('media_response_message', null);
     });
 
     it('returns null when tenant not in DB', async () => {
@@ -352,6 +375,24 @@ describe('tenantService', () => {
       expect(result).toHaveProperty('per_conversation_message_limit', 10);
       expect(result).toHaveProperty('credit_limit_message', 'Custom limit msg');
       expect(result).toHaveProperty('auto_escalate_media', false);
+    });
+
+    it('includes media_response_message in public tenant', async () => {
+      const tenant = makeTenant({
+        media_response_message: 'Custom media response',
+      });
+      mockRepo.create.mockResolvedValue(tenant);
+
+      const result = await tenantService.create({ slug: 'x', firm_name: 'X', auto_setup_chatwoot: false });
+      expect(result).toHaveProperty('media_response_message', 'Custom media response');
+    });
+
+    it('includes null media_response_message in public tenant when unset', async () => {
+      const tenant = makeTenant();
+      mockRepo.create.mockResolvedValue(tenant);
+
+      const result = await tenantService.create({ slug: 'x', firm_name: 'X', auto_setup_chatwoot: false });
+      expect(result).toHaveProperty('media_response_message', null);
     });
 
     it('includes null credit fields in public tenant when unset', async () => {

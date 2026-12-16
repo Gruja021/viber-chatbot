@@ -662,6 +662,53 @@ describe('TenantFormComponent', () => {
       const compiled = fixture.nativeElement as HTMLElement;
       expect(compiled.textContent).toContain('Automatically forward images');
     });
+
+    it('should have media_response_message form control', () => {
+      expect(component.form.get('media_response_message')).toBeTruthy();
+    });
+
+    it('should show media_response_message textarea when auto_escalate_media is false', () => {
+      component.form.get('auto_escalate_media')?.setValue(false);
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.textContent).toContain('Media Response Message');
+    });
+
+    it('should hide media_response_message textarea when auto_escalate_media is true', () => {
+      component.form.get('auto_escalate_media')?.setValue(true);
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.querySelector('textarea[formControlName="media_response_message"]')).toBeNull();
+    });
+
+    it('should include media_response_message in create payload', () => {
+      component.form.patchValue({
+        slug: 'media-co',
+        firm_name: 'Media Co',
+        auto_escalate_media: false,
+        media_response_message: 'Custom media message',
+      });
+      component.onSubmit();
+
+      const req = httpTesting.expectOne('/api/tenants');
+      expect(req.request.body.media_response_message).toBe('Custom media message');
+      req.flush(makeTenant({ id: 'new-id', slug: 'media-co' }));
+    });
+
+    it('should send null for empty media_response_message', () => {
+      component.form.patchValue({
+        slug: 'media-co',
+        firm_name: 'Media Co',
+        media_response_message: '',
+      });
+      component.onSubmit();
+
+      const req = httpTesting.expectOne('/api/tenants');
+      expect(req.request.body.media_response_message).toBeNull();
+      req.flush(makeTenant({ id: 'new-id', slug: 'media-co' }));
+    });
   });
 
   describe('AI Credit Limits in edit mode', () => {
@@ -683,6 +730,16 @@ describe('TenantFormComponent', () => {
       expect(component.form.get('bonus_credits')?.value).toBe(50);
       expect(component.form.get('credit_limit_message')?.value).toBe('Custom message');
       expect(component.form.get('auto_escalate_media')?.value).toBeFalse();
+    });
+
+    it('should load media_response_message from tenant', () => {
+      setup('tenant-1');
+      fixture.detectChanges();
+      httpTesting.expectOne('/api/tenants/tenant-1').flush(
+        makeTenant({ media_response_message: 'Custom media msg' })
+      );
+
+      expect(component.form.get('media_response_message')?.value).toBe('Custom media msg');
     });
 
     it('should include credit fields in update payload', () => {

@@ -76,6 +76,7 @@ function makeTenant(overrides: Partial<Tenant> = {}): Tenant {
     per_conversation_message_limit: null,
     credit_limit_message: null,
     auto_escalate_media: true,
+    media_response_message: null,
     widget_color: null,
     widget_bottom_offset: null,
     web_agent_timeout_seconds: 0,
