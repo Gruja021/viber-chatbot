@@ -4,6 +4,7 @@ import { chatwootService } from '../chatwoot/chatwoot.service';
 import { escalationService } from '../escalation/escalation.service';
 import { ensureChatwootConversation } from './message-handler';
 import { downloadMedia } from './media-downloader';
+import { compressImage } from './image-processor';
 import { mediaStorageService } from '../media-storage/media-storage.service';
 import { PlatformSender, PlatformMessenger } from '../../types/platform';
 import { MediaInfo } from '../../types/media';
@@ -83,6 +84,9 @@ async function sendMediaToChatwoot(
   const downloaded = await downloadMedia(platform, mediaInfo, tenant);
   if (downloaded) {
     try {
+      // Compress image before upload (graceful fallback to original on error)
+      const processed = await compressImage(downloaded);
+
       const chatwootMsgId = await chatwootService.sendMessageWithAttachment({
         chatwootApiToken: tenant.chatwoot_api_token!,
         chatwootAccountId: tenant.chatwoot_account_id!,
@@ -90,15 +94,15 @@ async function sendMediaToChatwoot(
         content: buildMediaDescription(mediaInfo),
         messageType,
         attachment: {
-          buffer: downloaded.buffer,
-          fileName: downloaded.fileName,
-          mimeType: downloaded.mimeType,
+          buffer: processed.buffer,
+          fileName: processed.fileName,
+          mimeType: processed.mimeType,
         },
       });
 
       // Extract scalar fields before fire-and-forget so the closure does not
-      // retain a reference to the full `downloaded` object (and its large Buffer).
-      const { fileSize, fileName, mimeType } = downloaded;
+      // retain a reference to the full `processed` object (and its large Buffer).
+      const { fileSize, fileName, mimeType } = processed;
 
       if (chatwootMsgId) {
         mediaStorageService.logAttachment(

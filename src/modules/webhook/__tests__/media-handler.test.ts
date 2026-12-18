@@ -4,6 +4,7 @@ import { chatwootService } from '../../chatwoot/chatwoot.service';
 import { escalationService } from '../../escalation/escalation.service';
 import * as messageHandler from '../message-handler';
 import * as mediaDownloader from '../media-downloader';
+import * as imageProcessor from '../image-processor';
 import { mediaStorageService } from '../../media-storage/media-storage.service';
 import { MediaInfo } from '../../../types/media';
 import { PlatformSender, PlatformMessenger } from '../../../types/platform';
@@ -16,6 +17,7 @@ jest.mock('../message-handler', () => ({
   ensureChatwootConversation: jest.fn(),
 }));
 jest.mock('../media-downloader');
+jest.mock('../image-processor');
 jest.mock('../../media-storage/media-storage.service');
 
 const mockConversationService = conversationService as jest.Mocked<typeof conversationService>;
@@ -23,6 +25,7 @@ const mockChatwootService = chatwootService as jest.Mocked<typeof chatwootServic
 const mockEscalationService = escalationService as jest.Mocked<typeof escalationService>;
 const mockEnsureChatwoot = messageHandler.ensureChatwootConversation as jest.MockedFunction<typeof messageHandler.ensureChatwootConversation>;
 const mockDownloadMedia = mediaDownloader.downloadMedia as jest.MockedFunction<typeof mediaDownloader.downloadMedia>;
+const mockCompressImage = imageProcessor.compressImage as jest.MockedFunction<typeof imageProcessor.compressImage>;
 const mockMediaStorage = mediaStorageService as jest.Mocked<typeof mediaStorageService>;
 
 const mockConversation = {
@@ -76,6 +79,8 @@ describe('media-handler', () => {
     mockEscalationService.logEscalation.mockResolvedValue({} as any);
     // Default: download fails (text fallback)
     mockDownloadMedia.mockResolvedValue(null);
+    // Default: compressImage passes through (returns input as-is)
+    mockCompressImage.mockImplementation(async (media) => media);
     // Default: quotas OK
     mockMediaStorage.isGlobalLimitExceeded.mockResolvedValue(false);
     mockMediaStorage.isQuotaExceeded.mockResolvedValue(false);
@@ -637,6 +642,74 @@ describe('media-handler', () => {
         expect.objectContaining({
           conversationId: 200,
           messageType: 'incoming',
+          content: expect.stringContaining('[Media:'),
+        })
+      );
+    });
+  });
+
+  describe('image compression integration', () => {
+    it('calls compressImage with downloaded media and sends compressed result', async () => {
+      const downloadedMedia = {
+        buffer: Buffer.from([0xFF, 0xD8, 0xFF]),
+        mimeType: 'image/png',
+        fileName: 'screenshot.png',
+        fileSize: 500000,
+      };
+      const compressedMedia = {
+        buffer: Buffer.from([0xFF, 0xD8]),
+        mimeType: 'image/jpeg',
+        fileName: 'screenshot.jpg',
+        fileSize: 100000,
+      };
+      mockDownloadMedia.mockResolvedValue(downloadedMedia);
+      mockCompressImage.mockResolvedValue(compressedMedia);
+
+      const tenant = makeTenant();
+      await handleMediaMessage(tenant, makeSender(), makeMediaInfo(), 'token-1', mockMessenger);
+
+      // compressImage called with the downloaded media
+      expect(mockCompressImage).toHaveBeenCalledWith(downloadedMedia);
+      // Chatwoot receives the compressed version, not the original
+      expect(mockChatwootService.sendMessageWithAttachment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          attachment: expect.objectContaining({
+            buffer: compressedMedia.buffer,
+            fileName: 'screenshot.jpg',
+            mimeType: 'image/jpeg',
+          }),
+        })
+      );
+      // logAttachment uses compressed size
+      expect(mockMediaStorage.logAttachment).toHaveBeenCalledWith(
+        't-1', 1, 100, 999, 100000, 'screenshot.jpg', 'image/jpeg'
+      );
+    });
+
+    it('does not call compressImage when download fails', async () => {
+      mockDownloadMedia.mockResolvedValue(null);
+
+      const tenant = makeTenant();
+      await handleMediaMessage(tenant, makeSender(), makeMediaInfo(), 'token-1', mockMessenger);
+
+      expect(mockCompressImage).not.toHaveBeenCalled();
+    });
+
+    it('falls back to text when compressImage rejects', async () => {
+      mockDownloadMedia.mockResolvedValue({
+        buffer: Buffer.from([0xFF, 0xD8, 0xFF]),
+        mimeType: 'image/jpeg',
+        fileName: 'photo.jpg',
+        fileSize: 1024,
+      });
+      mockCompressImage.mockRejectedValue(new Error('sharp crash'));
+
+      const tenant = makeTenant();
+      await handleMediaMessage(tenant, makeSender(), makeMediaInfo(), 'token-1', mockMessenger);
+
+      // Should fall back to text description
+      expect(mockChatwootService.sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
           content: expect.stringContaining('[Media:'),
         })
       );
