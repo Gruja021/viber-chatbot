@@ -40,6 +40,46 @@ describe('whatsappService', () => {
       ).rejects.toThrow('Network error');
     });
   });
+
+  describe('getMediaUrl', () => {
+    it('returns media URL on success', async () => {
+      mockAxios.get.mockResolvedValue({
+        data: { url: 'https://lookaside.fbsbx.com/whatsapp_business/media/12345' },
+      });
+
+      const result = await whatsappService.getMediaUrl('access-token', 'media-123');
+
+      expect(result).toBe('https://lookaside.fbsbx.com/whatsapp_business/media/12345');
+      expect(mockAxios.get).toHaveBeenCalledWith(
+        'https://graph.facebook.com/v21.0/media-123',
+        { headers: { Authorization: 'Bearer access-token' } }
+      );
+    });
+
+    it('returns null when response has no url field', async () => {
+      mockAxios.get.mockResolvedValue({ data: {} });
+
+      const result = await whatsappService.getMediaUrl('access-token', 'media-123');
+
+      expect(result).toBeNull();
+    });
+
+    it('returns null on API error', async () => {
+      mockAxios.get.mockRejectedValue(new Error('401 Unauthorized'));
+
+      const result = await whatsappService.getMediaUrl('bad-token', 'media-123');
+
+      expect(result).toBeNull();
+    });
+
+    it('returns null on network error', async () => {
+      mockAxios.get.mockRejectedValue(new Error('Network error'));
+
+      const result = await whatsappService.getMediaUrl('access-token', 'media-123');
+
+      expect(result).toBeNull();
+    });
+  });
 });
 
 describe('verifyWebhookSignature', () => {

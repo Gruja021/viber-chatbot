@@ -7,6 +7,7 @@ import { redis } from './config/redis';
 import { startAgentTimeoutListener, stopAgentTimeoutListener } from './modules/agent-timeout/agent-timeout.listener';
 import { startDataRetentionScheduler, stopDataRetentionScheduler } from './modules/data-retention/data-retention.scheduler';
 import { startCreditResetScheduler, stopCreditResetScheduler } from './modules/ai-credits/ai-credits.scheduler';
+import { startMediaStorageScheduler, stopMediaStorageScheduler } from './modules/media-storage/media-storage.scheduler';
 import { initializeSocketIO } from './modules/web-chat/web-socket.service';
 
 async function start() {
@@ -28,12 +29,16 @@ async function start() {
   // Start credit reset scheduler (checks hourly, resets on 1st of month at 1 AM UTC)
   startCreditResetScheduler();
 
+  // Start media storage scheduler (checks hourly, runs cleanup at 4 AM UTC)
+  startMediaStorageScheduler();
+
   const shutdown = async (signal: string) => {
     logger.info({ signal }, 'Shutting down gracefully');
     httpServer.close(async () => {
       stopAgentTimeoutListener();
       stopDataRetentionScheduler();
       stopCreditResetScheduler();
+      stopMediaStorageScheduler();
       await pool.end();
       redis.disconnect();
       logger.info('Server stopped');

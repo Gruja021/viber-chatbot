@@ -115,6 +115,12 @@ function validateTenantInput(body: Record<string, unknown>, isCreate: boolean): 
       return 'media_response_message must be a string with max 1000 characters';
     }
   }
+  if (body.media_storage_quota_mb !== undefined && body.media_storage_quota_mb !== null) {
+    const val = Number(body.media_storage_quota_mb);
+    if (isNaN(val) || !Number.isInteger(val) || val < 10 || val > 10000) {
+      return 'media_storage_quota_mb must be an integer between 10 and 10000, or null for unlimited';
+    }
+  }
 
   // Web agent timeout
   if (body.web_agent_timeout_seconds !== undefined) {

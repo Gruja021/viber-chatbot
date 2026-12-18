@@ -19,6 +19,18 @@ export function verifyWebhookSignature(appSecret: string, signature: string | un
 }
 
 export const whatsappService = {
+  async getMediaUrl(accessToken: string, mediaId: string): Promise<string | null> {
+    try {
+      const response = await axios.get(`${GRAPH_API_BASE}/${mediaId}`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      return response.data?.url || null;
+    } catch (err) {
+      logger.error({ err, mediaId }, 'Failed to get WhatsApp media URL');
+      return null;
+    }
+  },
+
   async sendTextMessage(accessToken: string, phoneNumberId: string, to: string, text: string): Promise<void> {
     try {
       const response = await axios.post(

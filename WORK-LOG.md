@@ -4,6 +4,28 @@ Hronološki pregled urađenog posla po datumima.
 
 ---
 
+## 2026-12-16
+- **Feature: Media auto-eskalacija sa konfigurabilnom porukom (sva 3 kanala)**
+  - Kad `auto_escalate_media=true` i Chatwoot konfigurisan → media opis se šalje agentu, korisnik dobija potvrdu
+  - Kad `auto_escalate_media=false` ili nema Chatwoot → korisnik dobija konfigurabilnu poruku (`media_response_message`)
+  - Nova kolona `media_response_message` (per-tenant, max 1000 chars, admin dashboard textarea)
+  - Platform-specifični media helperi: Viber (picture/file/video/audio), Telegram (photo/document/video/audio/voice), WhatsApp (image/document/video/audio)
+  - Telegram `getFileUrl()` metod za resolving file URL-a preko Bot API
+  - Novi `media-handler.ts` — centralni handler za sve platforme
+  - Conversation status awareness: `human_active`/`pending_human` → forward media agentu bez bot odgovora
+  - Novi eskalacioni tip: `media_escalation` (DB CHECK constraint + TypeScript type)
+  - **Bezbednost:**
+    - Telegram bot token sanitizacija na izvoru (controller) — raw token nikad ne napušta controller
+    - `sanitizeMediaUrl()` kao drugi sloj zaštite pre DB upisa i Chatwoot slanja
+    - `sanitizeFileName()` — stripuje HTML tagove i truncira na 200 chars (anti-XSS)
+  - **Error handling:**
+    - `forwardMediaToChatwoot` try/catch — Chatwoot greška ne ubija handler
+    - Telegram `getFileUrl` try/catch — API failure ne gubi media poruku
+    - Outgoing `[AI Bot]` poruka u Chatwoot da agent vidi šta je bot rekao korisniku
+  - Migracija: `028_add_media_response_message.sql`
+  - Testovi: 1496 backend (71 suite), 639 frontend — 25 novih media-handler testova + platform helper testovi
+  - Admin dashboard: `media_response_message` textarea (prikazuje se kad je `auto_escalate_media` isključen)
+
 ## 2026-12-15
 - **Feature: WhatsApp Cloud API integracija (četvrti messaging kanal)**
   - Webhook: `GET/POST /api/whatsapp/webhook` — Meta challenge-response + prijem poruka

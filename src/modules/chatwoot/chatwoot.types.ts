@@ -71,3 +71,16 @@ export interface ChatwootProvisionResult {
   chatwoot_inbox_id: number;
   chatwoot_api_token: string;
 }
+
+export interface ChatwootSendAttachmentOptions {
+  chatwootApiToken: string;
+  chatwootAccountId: number;
+  conversationId: number;
+  content?: string;
+  messageType: 'incoming' | 'outgoing';
+  attachment: {
+    buffer: Buffer;
+    fileName: string;
+    mimeType: string;
+  };
+}

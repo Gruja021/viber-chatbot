@@ -38,6 +38,7 @@ interface TenantCacheEntry {
   per_conversation_message_limit: number | null;
   auto_escalate_media: boolean;
   media_response_message: string | null;
+  media_storage_quota_mb: number | null;
   widget_color: string | null;
   widget_bottom_offset: number | null;
   web_agent_timeout_seconds: number;
@@ -77,6 +78,7 @@ function toCacheEntry(tenant: Tenant): TenantCacheEntry {
     per_conversation_message_limit: tenant.per_conversation_message_limit,
     auto_escalate_media: tenant.auto_escalate_media,
     media_response_message: tenant.media_response_message,
+    media_storage_quota_mb: tenant.media_storage_quota_mb,
     widget_color: tenant.widget_color,
     widget_bottom_offset: tenant.widget_bottom_offset,
     web_agent_timeout_seconds: tenant.web_agent_timeout_seconds,
@@ -118,6 +120,7 @@ function toPublic(tenant: Tenant): TenantPublic {
     credit_limit_message: tenant.credit_limit_message,
     auto_escalate_media: tenant.auto_escalate_media,
     media_response_message: tenant.media_response_message,
+    media_storage_quota_mb: tenant.media_storage_quota_mb,
     widget_color: tenant.widget_color,
     widget_bottom_offset: tenant.widget_bottom_offset,
     web_agent_timeout_seconds: tenant.web_agent_timeout_seconds,

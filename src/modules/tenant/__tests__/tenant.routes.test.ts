@@ -1003,6 +1003,112 @@ describe('tenant.routes integration', () => {
     });
   });
 
+  describe('media_storage_quota_mb validation', () => {
+    it('accepts valid quota on create', async () => {
+      mockService.create.mockResolvedValue({ ...mockPublicTenant } as any);
+
+      const res = await request(app)
+        .post('/api/tenants')
+        .set('Authorization', AUTH_HEADER)
+        .send({ slug: 'quota-test', firm_name: 'Quota Co', media_storage_quota_mb: 100 });
+
+      expect(res.status).toBe(201);
+    });
+
+    it('accepts null quota (unlimited)', async () => {
+      mockService.update.mockResolvedValue({ ...mockPublicTenant } as any);
+
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ media_storage_quota_mb: null });
+
+      expect(res.status).toBe(200);
+    });
+
+    it('accepts minimum boundary value 10', async () => {
+      mockService.update.mockResolvedValue({ ...mockPublicTenant } as any);
+
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ media_storage_quota_mb: 10 });
+
+      expect(res.status).toBe(200);
+    });
+
+    it('accepts maximum boundary value 10000', async () => {
+      mockService.update.mockResolvedValue({ ...mockPublicTenant } as any);
+
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ media_storage_quota_mb: 10000 });
+
+      expect(res.status).toBe(200);
+    });
+
+    it('rejects value below minimum (9)', async () => {
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ media_storage_quota_mb: 9 });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('media_storage_quota_mb');
+    });
+
+    it('rejects value above maximum (10001)', async () => {
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ media_storage_quota_mb: 10001 });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('media_storage_quota_mb');
+    });
+
+    it('rejects non-integer value', async () => {
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ media_storage_quota_mb: 100.5 });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('media_storage_quota_mb');
+    });
+
+    it('rejects negative value', async () => {
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ media_storage_quota_mb: -50 });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('media_storage_quota_mb');
+    });
+
+    it('rejects zero', async () => {
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ media_storage_quota_mb: 0 });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('media_storage_quota_mb');
+    });
+
+    it('rejects non-numeric string', async () => {
+      const res = await request(app)
+        .put('/api/tenants/uuid-1')
+        .set('Authorization', AUTH_HEADER)
+        .send({ media_storage_quota_mb: 'abc' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('media_storage_quota_mb');
+    });
+  });
+
   describe('widget_color validation', () => {
     it('accepts valid hex color', async () => {
       mockService.update.mockResolvedValue({ ...mockPublicTenant, widget_color: '#FF6B35' } as any);

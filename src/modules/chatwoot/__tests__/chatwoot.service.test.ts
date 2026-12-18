@@ -162,4 +162,145 @@ describe('chatwootService', () => {
       await expect(chatwootService.assignConversation(options)).resolves.not.toThrow();
     });
   });
+
+  describe('sendMessageWithAttachment', () => {
+    const baseOptions = {
+      chatwootApiToken: 'cw-token',
+      chatwootAccountId: 1,
+      conversationId: 99,
+      messageType: 'incoming' as const,
+      attachment: {
+        buffer: Buffer.from([0xFF, 0xD8, 0xFF]),
+        fileName: 'photo.jpg',
+        mimeType: 'image/jpeg',
+      },
+    };
+
+    it('uploads attachment with content successfully', async () => {
+      mockAxios.post.mockResolvedValue({ data: { id: 555 } });
+
+      const result = await chatwootService.sendMessageWithAttachment({
+        ...baseOptions,
+        content: '[Media: picture]',
+      });
+
+      expect(result).toBe(555);
+      expect(mockAxios.post).toHaveBeenCalledTimes(1);
+      const [url, , config] = mockAxios.post.mock.calls[0];
+      expect(url).toContain('/accounts/1/conversations/99/messages');
+      const headers = config!.headers as Record<string, string>;
+      expect(headers).toHaveProperty('api_access_token', 'cw-token');
+      // FormData should have content-type multipart header
+      expect(headers['content-type']).toContain('multipart/form-data');
+    });
+
+    it('uploads attachment without content', async () => {
+      mockAxios.post.mockResolvedValue({ data: { id: 556 } });
+
+      const result = await chatwootService.sendMessageWithAttachment(baseOptions);
+
+      expect(result).toBe(556);
+      expect(mockAxios.post).toHaveBeenCalledTimes(1);
+    });
+
+    it('returns null when response has no id', async () => {
+      mockAxios.post.mockResolvedValue({ data: {} });
+
+      const result = await chatwootService.sendMessageWithAttachment(baseOptions);
+
+      expect(result).toBeNull();
+    });
+
+    it('throws on upload error (does not swallow)', async () => {
+      mockAxios.post.mockRejectedValue(new Error('Upload failed'));
+
+      await expect(chatwootService.sendMessageWithAttachment(baseOptions))
+        .rejects.toThrow('Upload failed');
+    });
+
+    it('sets correct max content length', async () => {
+      mockAxios.post.mockResolvedValue({ data: { id: 1 } });
+
+      await chatwootService.sendMessageWithAttachment(baseOptions);
+
+      const config = mockAxios.post.mock.calls[0][2]!;
+      expect(config.maxContentLength).toBe(25 * 1024 * 1024);
+      expect(config.maxBodyLength).toBe(25 * 1024 * 1024);
+    });
+  });
+
+  describe('deleteMessage', () => {
+    const options = {
+      chatwootApiToken: 'cw-token',
+      chatwootAccountId: 1,
+      conversationId: 99,
+      messageId: 555,
+    };
+
+    it('deletes message successfully', async () => {
+      mockAxios.delete.mockResolvedValue({ data: {} });
+
+      await chatwootService.deleteMessage(options);
+
+      expect(mockAxios.delete).toHaveBeenCalledWith(
+        expect.stringContaining('/conversations/99/messages/555'),
+        expect.objectContaining({
+          headers: expect.objectContaining({ 'api_access_token': 'cw-token' }),
+        })
+      );
+    });
+
+    it('does not throw on error (swallows)', async () => {
+      mockAxios.delete.mockRejectedValue(new Error('Not found'));
+
+      await expect(chatwootService.deleteMessage(options)).resolves.not.toThrow();
+    });
+
+    it('constructs correct URL with account and conversation IDs', async () => {
+      mockAxios.delete.mockResolvedValue({ data: {} });
+
+      await chatwootService.deleteMessage({
+        ...options,
+        chatwootAccountId: 42,
+        conversationId: 200,
+        messageId: 300,
+      });
+
+      expect(mockAxios.delete).toHaveBeenCalledWith(
+        expect.stringContaining('/accounts/42/conversations/200/messages/300'),
+        expect.any(Object)
+      );
+    });
+  });
+
+  describe('reopenConversation', () => {
+    const options = {
+      chatwootApiToken: 'cw-token',
+      chatwootAccountId: 1,
+      conversationId: 99,
+    };
+
+    it('reopens conversation successfully and returns true', async () => {
+      mockAxios.post.mockResolvedValue({ data: {} });
+
+      const result = await chatwootService.reopenConversation(options);
+
+      expect(result).toBe(true);
+      expect(mockAxios.post).toHaveBeenCalledWith(
+        expect.stringContaining('/conversations/99/toggle_status'),
+        { status: 'open' },
+        expect.objectContaining({
+          headers: expect.objectContaining({ 'api_access_token': 'cw-token' }),
+        })
+      );
+    });
+
+    it('returns false on API error (swallows)', async () => {
+      mockAxios.post.mockRejectedValue(new Error('API error'));
+
+      const result = await chatwootService.reopenConversation(options);
+
+      expect(result).toBe(false);
+    });
+  });
 });

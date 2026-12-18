@@ -42,6 +42,7 @@ const makeTenant = (overrides: Partial<Tenant> = {}): Tenant => ({
   credit_limit_message: null,
   auto_escalate_media: true,
   media_response_message: null,
+  media_storage_quota_mb: 100,
   widget_color: null,
   widget_bottom_offset: null,
   web_agent_timeout_seconds: 0,

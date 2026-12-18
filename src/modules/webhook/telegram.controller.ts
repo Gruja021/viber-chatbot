@@ -37,8 +37,10 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
           if (mediaInfo.fileId && tenant.telegram_bot_token) {
             try {
               const rawUrl = await telegramService.getFileUrl(tenant.telegram_bot_token, mediaInfo.fileId);
-              // Strip bot token from URL before storing — only keep the file path
+              // Preserve raw URL for media download (never stored in DB)
               if (rawUrl) {
+                mediaInfo.downloadUrl = rawUrl;
+                // Strip bot token from URL before storing — only keep the file path
                 const pathMatch = rawUrl.match(/\/file\/bot[^/]+\/(.+)$/);
                 mediaInfo.url = pathMatch ? `[Telegram file: ${pathMatch[1]}]` : rawUrl;
               }
