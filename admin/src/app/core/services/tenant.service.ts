@@ -8,6 +8,8 @@ import {
   TenantHealthResponse,
   SystemHealth,
   CreditUsageSummary,
+  MediaStorageStats,
+  MediaUsage,
 } from '../models/tenant.model';
 import { environment } from '../../../environments/environment';
 
@@ -84,6 +86,18 @@ export class TenantService {
   getCreditUsage(tenantId: string): Observable<CreditUsageSummary> {
     return this.http.get<CreditUsageSummary>(
       `${this.baseUrl}/api/tenants/${tenantId}/credit-usage`
+    );
+  }
+
+  getMediaStorageStats(): Observable<MediaStorageStats> {
+    return this.http.get<MediaStorageStats>(
+      `${this.baseUrl}/api/media-storage/stats`
+    );
+  }
+
+  getMediaUsage(tenantId: string): Observable<MediaUsage> {
+    return this.http.get<MediaUsage>(
+      `${this.baseUrl}/api/media-storage/tenant/${tenantId}`
     );
   }
 }

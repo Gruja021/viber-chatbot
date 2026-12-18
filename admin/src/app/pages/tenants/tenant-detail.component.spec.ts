@@ -41,7 +41,12 @@ describe('TenantDetailComponent', () => {
     spyOn(snackBar, 'open');
   }
 
+  const defaultMediaUsage = { used_mb: 5.2, quota_mb: 100, attachment_count: 42 };
+
   afterEach(() => {
+    // Flush any pending media-usage requests (fire-and-forget in component)
+    httpTesting.match('/api/media-storage/tenant/tenant-1')
+      .forEach(req => req.flush(defaultMediaUsage));
     httpTesting.verify();
     localStorage.clear();
   });
@@ -841,5 +846,72 @@ describe('TenantDetailComponent', () => {
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).not.toContain('Web Escalation Message');
+  });
+
+  // ---- Media Storage ----
+  it('should show Media Storage card with usage and quota', () => {
+    setup();
+    fixture.detectChanges();
+    httpTesting.expectOne('/api/tenants/tenant-1').flush(
+      makeTenant({ media_storage_quota_mb: 100 })
+    );
+    httpTesting.expectOne('/api/media-storage/tenant/tenant-1').flush({
+      used_mb: 23.4,
+      quota_mb: 100,
+      attachment_count: 156,
+    });
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Media Storage');
+    expect(compiled.textContent).toContain('23.4 MB / 100 MB');
+    expect(compiled.textContent).toContain('156 attachments');
+  });
+
+  it('should show "no limit" when media_storage_quota_mb is null', () => {
+    setup();
+    fixture.detectChanges();
+    httpTesting.expectOne('/api/tenants/tenant-1').flush(
+      makeTenant({ media_storage_quota_mb: null })
+    );
+    httpTesting.expectOne('/api/media-storage/tenant/tenant-1').flush({
+      used_mb: 10.5,
+      quota_mb: null,
+      attachment_count: 50,
+    });
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('10.5 MB used (no limit)');
+  });
+
+  it('should calculate media storage percentage correctly', () => {
+    setup();
+    fixture.detectChanges();
+    httpTesting.expectOne('/api/tenants/tenant-1').flush(
+      makeTenant({ media_storage_quota_mb: 200 })
+    );
+    httpTesting.expectOne('/api/media-storage/tenant/tenant-1').flush({
+      used_mb: 160,
+      quota_mb: 200,
+      attachment_count: 500,
+    });
+
+    expect(component.getMediaStoragePercentage()).toBe(80);
+  });
+
+  it('should return 0 for media storage percentage when no quota', () => {
+    setup();
+    fixture.detectChanges();
+    httpTesting.expectOne('/api/tenants/tenant-1').flush(
+      makeTenant({ media_storage_quota_mb: null })
+    );
+    httpTesting.expectOne('/api/media-storage/tenant/tenant-1').flush({
+      used_mb: 50,
+      quota_mb: null,
+      attachment_count: 100,
+    });
+
+    expect(component.getMediaStoragePercentage()).toBe(0);
   });
 });

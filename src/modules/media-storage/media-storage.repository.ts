@@ -68,4 +68,42 @@ export const mediaStorageRepository = {
     );
     return rows.map(r => ({ tenant_id: r.tenant_id, total_bytes: parseInt(r.total_bytes, 10) }));
   },
+
+  async getUsagePerTenant(): Promise<{
+    tenant_id: string;
+    slug: string;
+    firm_name: string;
+    media_storage_quota_mb: number | null;
+    used_bytes: number;
+  }[]> {
+    const { rows } = await pool.query<{
+      tenant_id: string;
+      slug: string;
+      firm_name: string;
+      media_storage_quota_mb: number | null;
+      used_bytes: string;
+    }>(
+      `SELECT t.id AS tenant_id, t.slug, t.firm_name, t.media_storage_quota_mb,
+              COALESCE(SUM(ma.file_size_bytes), 0) AS used_bytes
+       FROM tenants t
+       LEFT JOIN media_attachments ma ON ma.tenant_id = t.id
+       GROUP BY t.id
+       ORDER BY used_bytes DESC`
+    );
+    return rows.map(r => ({
+      tenant_id: r.tenant_id,
+      slug: r.slug,
+      firm_name: r.firm_name,
+      media_storage_quota_mb: r.media_storage_quota_mb,
+      used_bytes: parseInt(r.used_bytes, 10),
+    }));
+  },
+
+  async getTenantAttachmentCount(tenantId: string): Promise<number> {
+    const { rows } = await pool.query<{ count: string }>(
+      'SELECT COUNT(*) AS count FROM media_attachments WHERE tenant_id = $1',
+      [tenantId]
+    );
+    return parseInt(rows[0]?.count || '0', 10);
+  },
 };

@@ -40,6 +40,7 @@ export interface Tenant {
   credit_limit_message: string | null;
   auto_escalate_media: boolean;
   media_response_message: string | null;
+  media_storage_quota_mb: number | null;
   widget_color: string | null;
   widget_bottom_offset: number | null;
   web_agent_timeout_seconds: number;
@@ -284,4 +285,26 @@ export interface AnalyticsDashboard {
   platform_breakdown: PlatformBreakdown[];
   escalation_breakdown: EscalationBreakdown[];
   top_escalation_reasons: { reason: string; count: number }[];
+}
+
+// --- Media Storage types ---
+
+export interface MediaStorageStats {
+  global_limit_mb: number;
+  total_used_mb: number;
+  tenant_usage: MediaStorageTenantUsage[];
+}
+
+export interface MediaStorageTenantUsage {
+  tenant_id: string;
+  tenant_slug: string;
+  firm_name: string;
+  used_mb: number;
+  quota_mb: number | null;
+}
+
+export interface MediaUsage {
+  used_mb: number;
+  quota_mb: number | null;
+  attachment_count: number;
 }

@@ -16,6 +16,7 @@ import { telegramRoutes } from './modules/webhook/telegram.routes';
 import { whatsappRoutes } from './modules/webhook/whatsapp.routes';
 import { webRoutes } from './modules/web-chat/web.routes';
 import { portalRoutes } from './modules/portal/portal.routes';
+import { mediaStorageRoutes } from './modules/media-storage/media-storage.routes';
 import { checkDatabaseConnection } from './config/database';
 import { checkRedisConnection } from './config/redis';
 
@@ -90,6 +91,7 @@ app.use('/api/whatsapp', webhookRateLimiter, whatsappRoutes);
 app.use('/api/chatwoot', webhookRateLimiter, chatwootWebhookRoutes);
 app.use('/api/web', apiRateLimiter, webRoutes);
 app.use('/api/portal', apiRateLimiter, portalRoutes);
+app.use('/api/media-storage', apiRateLimiter, mediaStorageRoutes);
 
 // Global error handler
 app.use(errorHandler);

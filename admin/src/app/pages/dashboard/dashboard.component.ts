@@ -6,10 +6,11 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatListModule } from '@angular/material/list';
 import { MatChipsModule } from '@angular/material/chips';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { NavbarComponent } from '../../shared/components/navbar.component';
 import { HealthBadgeComponent } from '../../shared/components/health-badge.component';
 import { TenantService } from '../../core/services/tenant.service';
-import { Tenant, SystemHealth } from '../../core/models/tenant.model';
+import { Tenant, SystemHealth, MediaStorageStats } from '../../core/models/tenant.model';
 
 @Component({
   selector: 'app-dashboard',
@@ -22,6 +23,7 @@ import { Tenant, SystemHealth } from '../../core/models/tenant.model';
     MatProgressSpinnerModule,
     MatListModule,
     MatChipsModule,
+    MatProgressBarModule,
     NavbarComponent,
     HealthBadgeComponent,
   ],
@@ -89,6 +91,51 @@ import { Tenant, SystemHealth } from '../../core/models/tenant.model';
             </button>
             <button mat-button routerLink="/tenants/new">
               <mat-icon>add</mat-icon> Add Tenant
+            </button>
+          </mat-card-actions>
+        </mat-card>
+
+        <!-- Media Storage -->
+        <mat-card>
+          <mat-card-header>
+            <mat-icon mat-card-avatar>cloud_upload</mat-icon>
+            <mat-card-title>Media Storage</mat-card-title>
+          </mat-card-header>
+          <mat-card-content>
+            @if (storageLoading()) {
+              <mat-spinner diameter="32"></mat-spinner>
+            } @else if (storageStats()) {
+              <div class="storage-usage">
+                <mat-progress-bar
+                  mode="determinate"
+                  [value]="getStoragePercentage()"
+                  [color]="getStoragePercentage() > 80 ? 'warn' : 'primary'">
+                </mat-progress-bar>
+                <p class="storage-text">
+                  {{ storageStats()!.total_used_mb }} MB / {{ storageStats()!.global_limit_mb }} MB used
+                </p>
+              </div>
+              @if (topTenantsByStorage().length > 0) {
+                <h4 class="top-tenants-title">Top tenants</h4>
+                @for (t of topTenantsByStorage(); track t.tenant_id) {
+                  <div class="tenant-storage-row">
+                    <span class="tenant-storage-name">{{ t.tenant_slug }}</span>
+                    <span class="tenant-storage-value">{{ t.used_mb }} MB</span>
+                    <mat-progress-bar
+                      class="tenant-storage-bar"
+                      mode="determinate"
+                      [value]="t.quota_mb ? Math.min(100, (t.used_mb / t.quota_mb) * 100) : 0">
+                    </mat-progress-bar>
+                  </div>
+                }
+              }
+            } @else {
+              <p class="error-text">Failed to load storage stats</p>
+            }
+          </mat-card-content>
+          <mat-card-actions>
+            <button mat-button (click)="loadStorageStats()">
+              <mat-icon>refresh</mat-icon> Refresh
             </button>
           </mat-card-actions>
         </mat-card>
@@ -164,15 +211,32 @@ import { Tenant, SystemHealth } from '../../core/models/tenant.model';
       font-size: 14px;
       color: #666;
     }
+    .storage-usage { margin: 16px 0 8px; }
+    .storage-text { margin: 8px 0 0; font-weight: 500; }
+    .top-tenants-title { margin: 12px 0 8px; font-size: 14px; }
+    .tenant-storage-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 13px;
+    }
+    .tenant-storage-name { min-width: 100px; }
+    .tenant-storage-value { min-width: 70px; text-align: right; color: #666; }
+    .tenant-storage-bar { flex: 1; }
   `],
 })
 export class DashboardComponent implements OnInit {
   private tenantService = inject(TenantService);
 
+  Math = Math;
+
   health = signal<SystemHealth | null>(null);
   healthLoading = signal(true);
   tenants = signal<Tenant[]>([]);
   tenantsLoading = signal(true);
+  storageStats = signal<MediaStorageStats | null>(null);
+  storageLoading = signal(true);
 
   activeTenants(): number {
     return this.tenants().filter(t => t.status === 'active').length;
@@ -184,9 +248,22 @@ export class DashboardComponent implements OnInit {
       .slice(0, 5);
   }
 
+  getStoragePercentage(): number {
+    const stats = this.storageStats();
+    if (!stats || stats.global_limit_mb === 0) return 0;
+    return Math.min(100, Math.round((stats.total_used_mb / stats.global_limit_mb) * 100));
+  }
+
+  topTenantsByStorage() {
+    return (this.storageStats()?.tenant_usage ?? [])
+      .filter(t => t.used_mb > 0)
+      .slice(0, 5);
+  }
+
   ngOnInit(): void {
     this.loadHealth();
     this.loadTenants();
+    this.loadStorageStats();
   }
 
   loadHealth(): void {
@@ -194,6 +271,14 @@ export class DashboardComponent implements OnInit {
     this.tenantService.getSystemHealth().subscribe({
       next: (h) => { this.health.set(h); this.healthLoading.set(false); },
       error: () => { this.health.set(null); this.healthLoading.set(false); },
+    });
+  }
+
+  loadStorageStats(): void {
+    this.storageLoading.set(true);
+    this.tenantService.getMediaStorageStats().subscribe({
+      next: (s) => { this.storageStats.set(s); this.storageLoading.set(false); },
+      error: () => { this.storageStats.set(null); this.storageLoading.set(false); },
     });
   }
 

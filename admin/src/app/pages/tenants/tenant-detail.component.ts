@@ -13,7 +13,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { NavbarComponent } from '../../shared/components/navbar.component';
 import { HealthBadgeComponent } from '../../shared/components/health-badge.component';
 import { TenantService } from '../../core/services/tenant.service';
-import { Tenant, TenantHealthResponse, CreditUsageSummary } from '../../core/models/tenant.model';
+import { Tenant, TenantHealthResponse, CreditUsageSummary, MediaUsage } from '../../core/models/tenant.model';
 
 @Component({
   selector: 'app-tenant-detail',
@@ -303,6 +303,32 @@ import { Tenant, TenantHealthResponse, CreditUsageSummary } from '../../core/mod
           </mat-card>
         }
 
+        <!-- Media Storage -->
+        <mat-card>
+          <mat-card-header><mat-card-title>Media Storage</mat-card-title></mat-card-header>
+          <mat-card-content>
+            @if (mediaUsage()) {
+              <div class="storage-usage">
+                @if (tenant()!.media_storage_quota_mb !== null) {
+                  <mat-progress-bar
+                    mode="determinate"
+                    [value]="getMediaStoragePercentage()"
+                    [color]="getMediaStoragePercentage() > 80 ? 'warn' : 'primary'">
+                  </mat-progress-bar>
+                  <p class="storage-text">
+                    {{ mediaUsage()!.used_mb }} MB / {{ tenant()!.media_storage_quota_mb }} MB
+                  </p>
+                } @else {
+                  <p class="storage-text">{{ mediaUsage()!.used_mb }} MB used (no limit)</p>
+                }
+                <p class="storage-count">{{ mediaUsage()!.attachment_count }} attachments</p>
+              </div>
+            } @else {
+              <p class="hint">Loading media storage usage...</p>
+            }
+          </mat-card-content>
+        </mat-card>
+
         <!-- Web Chat Widget -->
         <mat-card>
           <mat-card-header><mat-card-title>Web Chat Widget</mat-card-title></mat-card-header>
@@ -460,6 +486,9 @@ import { Tenant, TenantHealthResponse, CreditUsageSummary } from '../../core/mod
     }
     .insights-links { display: flex; gap: 4px; }
     .link-sep { color: #ccc; }
+    .storage-usage { margin: 8px 0; }
+    .storage-text { margin: 8px 0 4px; font-weight: 500; }
+    .storage-count { color: #666; font-size: 13px; margin: 0; }
   `],
 })
 export class TenantDetailComponent implements OnInit {
@@ -476,6 +505,7 @@ export class TenantDetailComponent implements OnInit {
   testMessageLoading = signal(false);
   chatwootSetupLoading = signal(false);
   creditUsage = signal<CreditUsageSummary | null>(null);
+  mediaUsage = signal<MediaUsage | null>(null);
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
@@ -488,6 +518,13 @@ export class TenantDetailComponent implements OnInit {
     const total = usage.monthly_credit_limit + (usage.bonus_credits ?? 0);
     if (total === 0) return 100;
     return Math.min(100, Math.round((usage.credits_used / total) * 100));
+  }
+
+  getMediaStoragePercentage(): number {
+    const usage = this.mediaUsage();
+    const quota = this.tenant()?.media_storage_quota_mb;
+    if (!usage || !quota) return 0;
+    return Math.min(100, Math.round((usage.used_mb / quota) * 100));
   }
 
   formatCreditType(type: string): string {
@@ -640,6 +677,13 @@ export class TenantDetailComponent implements OnInit {
     });
   }
 
+  private loadMediaUsage(tenantId: string): void {
+    this.tenantService.getMediaUsage(tenantId).subscribe({
+      next: (usage) => this.mediaUsage.set(usage),
+      error: () => { /* silently ignore */ },
+    });
+  }
+
   private loadCreditUsage(tenantId: string): void {
     this.tenantService.getCreditUsage(tenantId).subscribe({
       next: (usage) => this.creditUsage.set(usage),
@@ -656,6 +700,7 @@ export class TenantDetailComponent implements OnInit {
         if (t.monthly_credit_limit !== null) {
           this.loadCreditUsage(t.id);
         }
+        this.loadMediaUsage(t.id);
       },
       error: () => {
         this.snackBar.open('Tenant not found', 'OK', { duration: 3000 });
