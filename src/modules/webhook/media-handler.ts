@@ -3,8 +3,12 @@ import { conversationService } from '../conversation/conversation.service';
 import { chatwootService } from '../chatwoot/chatwoot.service';
 import { escalationService } from '../escalation/escalation.service';
 import { ensureChatwootConversation } from './message-handler';
+import { downloadMedia } from './media-downloader';
+import { mediaStorageService } from '../media-storage/media-storage.service';
 import { PlatformSender, PlatformMessenger } from '../../types/platform';
 import { MediaInfo } from '../../types/media';
+import { Tenant } from '../tenant/tenant.model';
+import { Conversation } from '../conversation/conversation.model';
 
 const DEFAULT_MEDIA_RESPONSE = 'Nažalost, trenutno ne podržavamo analizu slika i dokumenata. Molimo vas opišite vaš zahtev tekstom.';
 const DEFAULT_ESCALATION_MSG = 'Vaš fajl je prosleđen našem timu. Agent će vam se javiti u najkraćem roku.';
@@ -24,11 +28,12 @@ function sanitizeMediaUrl(url: string | null): string | null {
 }
 
 /**
- * Strip HTML tags and truncate to prevent injection via user-controlled file names.
+ * Whitelist-based sanitization: only allow safe characters in file names.
+ * Prevents injection via user-controlled file names (HTML, path traversal, etc).
  */
 function sanitizeFileName(name: string): string {
-  const stripped = name.replace(/<[^>]*>/g, '').trim();
-  return stripped.length > 200 ? stripped.slice(0, 200) + '…' : stripped;
+  const stripped = name.replace(/[^a-zA-Z0-9._\-\s]/g, '').trim();
+  return stripped.length > 200 ? stripped.slice(0, 200) : (stripped || 'unnamed');
 }
 
 export function buildMediaDescription(mediaInfo: MediaInfo): string {
@@ -43,22 +48,122 @@ export function buildMediaDescription(mediaInfo: MediaInfo): string {
 }
 
 /**
- * Forward media description to an existing Chatwoot conversation (for human_active/pending_human).
+ * Try to download media and send as attachment to Chatwoot.
+ * Falls back to text description if download or upload fails.
+ * Returns the Chatwoot message ID if attachment was sent, null otherwise.
+ */
+async function sendMediaToChatwoot(
+  tenant: Tenant,
+  conversationId: number,
+  mediaInfo: MediaInfo,
+  platform: 'viber' | 'telegram' | 'whatsapp' | 'web',
+  messageType: 'incoming' | 'outgoing'
+): Promise<number | null> {
+  // Check storage quotas before attempting download
+  try {
+    const globalExceeded = await mediaStorageService.isGlobalLimitExceeded();
+    if (globalExceeded) {
+      logger.warn({ tenantSlug: tenant.slug }, 'Global media storage limit exceeded, sending text only');
+      await sendTextDescriptionToChatwoot(tenant, conversationId, mediaInfo, messageType);
+      return null;
+    }
+
+    const tenantExceeded = await mediaStorageService.isQuotaExceeded(tenant.id);
+    if (tenantExceeded) {
+      logger.warn({ tenantSlug: tenant.slug }, 'Tenant media storage quota exceeded, sending text only');
+      await sendTextDescriptionToChatwoot(tenant, conversationId, mediaInfo, messageType);
+      return null;
+    }
+  } catch (err) {
+    // Quota check failed — continue with download attempt (non-critical)
+    logger.warn({ err, tenantSlug: tenant.slug }, 'Storage quota check failed, proceeding with download');
+  }
+
+  // Try to download and upload as attachment
+  const downloaded = await downloadMedia(platform, mediaInfo, tenant);
+  if (downloaded) {
+    try {
+      const chatwootMsgId = await chatwootService.sendMessageWithAttachment({
+        chatwootApiToken: tenant.chatwoot_api_token!,
+        chatwootAccountId: tenant.chatwoot_account_id!,
+        conversationId,
+        content: buildMediaDescription(mediaInfo),
+        messageType,
+        attachment: {
+          buffer: downloaded.buffer,
+          fileName: downloaded.fileName,
+          mimeType: downloaded.mimeType,
+        },
+      });
+
+      // Extract scalar fields before fire-and-forget so the closure does not
+      // retain a reference to the full `downloaded` object (and its large Buffer).
+      const { fileSize, fileName, mimeType } = downloaded;
+
+      if (chatwootMsgId) {
+        mediaStorageService.logAttachment(
+          tenant.id,
+          tenant.chatwoot_account_id!,
+          conversationId,
+          chatwootMsgId,
+          fileSize,
+          fileName,
+          mimeType
+        ).catch(err => logger.warn({ err }, 'Failed to log media attachment'));
+      }
+
+      logger.info(
+        { tenantSlug: tenant.slug, platform, mediaType: mediaInfo.type, fileSize },
+        'Media attachment sent to Chatwoot'
+      );
+
+      return chatwootMsgId;
+    } catch (err) {
+      logger.warn(
+        { err, tenantSlug: tenant.slug, platform },
+        'Failed to upload attachment to Chatwoot, falling back to text'
+      );
+    }
+  }
+
+  // Fallback: send text description
+  await sendTextDescriptionToChatwoot(tenant, conversationId, mediaInfo, messageType);
+  return null;
+}
+
+async function sendTextDescriptionToChatwoot(
+  tenant: Tenant,
+  conversationId: number,
+  mediaInfo: MediaInfo,
+  messageType: 'incoming' | 'outgoing'
+): Promise<void> {
+  await chatwootService.sendMessage({
+    chatwootApiToken: tenant.chatwoot_api_token!,
+    chatwootAccountId: tenant.chatwoot_account_id!,
+    conversationId,
+    content: buildMediaDescription(mediaInfo),
+    messageType,
+  });
+}
+
+/**
+ * Forward media to an existing Chatwoot conversation (for human_active/pending_human).
  */
 async function forwardMediaToChatwoot(
-  tenant: any,
-  conversation: any,
-  mediaInfo: MediaInfo
+  tenant: Tenant,
+  conversation: Conversation,
+  mediaInfo: MediaInfo,
+  platform: 'viber' | 'telegram' | 'whatsapp' | 'web'
 ): Promise<void> {
   if (tenant.chatwoot_api_token && conversation.chatwoot_conversation_id) {
     try {
-      await chatwootService.sendMessage({
-        chatwootApiToken: tenant.chatwoot_api_token,
-        chatwootAccountId: tenant.chatwoot_account_id!,
-        conversationId: conversation.chatwoot_conversation_id,
-        content: buildMediaDescription(mediaInfo),
-        messageType: 'incoming',
-      });
+      await sendMediaToChatwoot(
+        tenant,
+        conversation.chatwoot_conversation_id,
+        mediaInfo,
+        platform,
+        'incoming'
+      );
     } catch (err) {
       logger.warn(
         { err, tenantSlug: tenant.slug, conversationId: conversation.id },
@@ -69,7 +174,7 @@ async function forwardMediaToChatwoot(
 }
 
 export async function handleMediaMessage(
-  tenant: any,
+  tenant: Tenant,
   sender: PlatformSender,
   mediaInfo: MediaInfo,
   messageToken: string | null,
@@ -100,7 +205,7 @@ export async function handleMediaMessage(
 
   // If conversation is already with a human agent, just forward media to Chatwoot
   if (conversation.conversation_status === 'human_active' || conversation.conversation_status === 'pending_human') {
-    await forwardMediaToChatwoot(tenant, conversation, mediaInfo);
+    await forwardMediaToChatwoot(tenant, conversation, mediaInfo, sender.platform);
     logger.info(
       { tenantSlug: tenant.slug, platform: sender.platform, mediaType: mediaInfo.type, status: conversation.conversation_status },
       'Media message forwarded to existing Chatwoot conversation'
@@ -114,14 +219,8 @@ export async function handleMediaMessage(
       const chatwootConvId = await ensureChatwootConversation(tenant, conversation, sender);
 
       if (chatwootConvId) {
-        // Send media description to Chatwoot as incoming message
-        await chatwootService.sendMessage({
-          chatwootApiToken: tenant.chatwoot_api_token,
-          chatwootAccountId: tenant.chatwoot_account_id!,
-          conversationId: chatwootConvId,
-          content: buildMediaDescription(mediaInfo),
-          messageType: 'incoming',
-        });
+        // Send media to Chatwoot as incoming message (attachment or text fallback)
+        await sendMediaToChatwoot(tenant, chatwootConvId, mediaInfo, sender.platform, 'incoming');
 
         await conversationService.setStatus(conversation.id, 'human_active');
 
@@ -139,7 +238,7 @@ export async function handleMediaMessage(
 
         // Send bot response to Chatwoot so agent sees what user was told
         await chatwootService.sendMessage({
-          chatwootApiToken: tenant.chatwoot_api_token,
+          chatwootApiToken: tenant.chatwoot_api_token!,
           chatwootAccountId: tenant.chatwoot_account_id!,
           conversationId: chatwootConvId,
           content: `[AI Bot] ${DEFAULT_ESCALATION_MSG}`,

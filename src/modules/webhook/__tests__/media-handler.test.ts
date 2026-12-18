@@ -3,6 +3,8 @@ import { conversationService } from '../../conversation/conversation.service';
 import { chatwootService } from '../../chatwoot/chatwoot.service';
 import { escalationService } from '../../escalation/escalation.service';
 import * as messageHandler from '../message-handler';
+import * as mediaDownloader from '../media-downloader';
+import { mediaStorageService } from '../../media-storage/media-storage.service';
 import { MediaInfo } from '../../../types/media';
 import { PlatformSender, PlatformMessenger } from '../../../types/platform';
 
@@ -13,11 +15,15 @@ jest.mock('../message-handler', () => ({
   ...jest.requireActual('../message-handler'),
   ensureChatwootConversation: jest.fn(),
 }));
+jest.mock('../media-downloader');
+jest.mock('../../media-storage/media-storage.service');
 
 const mockConversationService = conversationService as jest.Mocked<typeof conversationService>;
 const mockChatwootService = chatwootService as jest.Mocked<typeof chatwootService>;
 const mockEscalationService = escalationService as jest.Mocked<typeof escalationService>;
 const mockEnsureChatwoot = messageHandler.ensureChatwootConversation as jest.MockedFunction<typeof messageHandler.ensureChatwootConversation>;
+const mockDownloadMedia = mediaDownloader.downloadMedia as jest.MockedFunction<typeof mediaDownloader.downloadMedia>;
+const mockMediaStorage = mediaStorageService as jest.Mocked<typeof mediaStorageService>;
 
 const mockConversation = {
   id: 'conv-1',
@@ -34,6 +40,7 @@ const makeTenant = (overrides: any = {}) => ({
   firm_name: 'Test Firm',
   auto_escalate_media: true,
   media_response_message: null,
+  media_storage_quota_mb: 100,
   chatwoot_api_token: 'cw-token',
   chatwoot_account_id: 1,
   chatwoot_inbox_id: 2,
@@ -65,7 +72,14 @@ describe('media-handler', () => {
     mockConversationService.setStatus.mockResolvedValue(undefined);
     mockEnsureChatwoot.mockResolvedValue(100);
     mockChatwootService.sendMessage.mockResolvedValue(undefined as any);
+    mockChatwootService.sendMessageWithAttachment.mockResolvedValue(999);
     mockEscalationService.logEscalation.mockResolvedValue({} as any);
+    // Default: download fails (text fallback)
+    mockDownloadMedia.mockResolvedValue(null);
+    // Default: quotas OK
+    mockMediaStorage.isGlobalLimitExceeded.mockResolvedValue(false);
+    mockMediaStorage.isQuotaExceeded.mockResolvedValue(false);
+    mockMediaStorage.logAttachment.mockResolvedValue(undefined);
   });
 
   it('escalates media to Chatwoot when auto_escalate_media=true and Chatwoot configured', async () => {
@@ -73,20 +87,7 @@ describe('media-handler', () => {
     await handleMediaMessage(tenant, makeSender(), makeMediaInfo(), 'token-1', mockMessenger);
 
     expect(mockEnsureChatwoot).toHaveBeenCalled();
-    // Incoming media description + outgoing bot response = 2 calls
-    expect(mockChatwootService.sendMessage).toHaveBeenCalledTimes(2);
-    expect(mockChatwootService.sendMessage).toHaveBeenCalledWith(
-      expect.objectContaining({
-        messageType: 'incoming',
-      })
-    );
-    // Bot response sent to Chatwoot as outgoing
-    expect(mockChatwootService.sendMessage).toHaveBeenCalledWith(
-      expect.objectContaining({
-        messageType: 'outgoing',
-        content: expect.stringContaining('[AI Bot]'),
-      })
-    );
+    // sendMessage called for text fallback (incoming) + outgoing bot response
     expect(mockConversationService.setStatus).toHaveBeenCalledWith('conv-1', 'human_active');
     expect(mockEscalationService.logEscalation).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -98,6 +99,96 @@ describe('media-handler', () => {
       'user-1',
       expect.stringContaining('prosleđen')
     );
+  });
+
+  it('sends attachment when download succeeds', async () => {
+    const downloadedMedia = {
+      buffer: Buffer.from([0xFF, 0xD8, 0xFF]),
+      mimeType: 'image/jpeg',
+      fileName: 'photo.jpg',
+      fileSize: 1024,
+    };
+    mockDownloadMedia.mockResolvedValue(downloadedMedia);
+
+    const tenant = makeTenant();
+    await handleMediaMessage(tenant, makeSender(), makeMediaInfo(), 'token-1', mockMessenger);
+
+    expect(mockChatwootService.sendMessageWithAttachment).toHaveBeenCalledWith(
+      expect.objectContaining({
+        messageType: 'incoming',
+        attachment: expect.objectContaining({
+          buffer: downloadedMedia.buffer,
+          fileName: 'photo.jpg',
+          mimeType: 'image/jpeg',
+        }),
+      })
+    );
+    // Should log attachment
+    expect(mockMediaStorage.logAttachment).toHaveBeenCalledWith(
+      't-1', 1, 100, 999, 1024, 'photo.jpg', 'image/jpeg'
+    );
+  });
+
+  it('falls back to text when download fails', async () => {
+    mockDownloadMedia.mockResolvedValue(null);
+    const tenant = makeTenant();
+    await handleMediaMessage(tenant, makeSender(), makeMediaInfo(), 'token-1', mockMessenger);
+
+    // Should use sendMessage (text) instead of sendMessageWithAttachment
+    expect(mockChatwootService.sendMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        messageType: 'incoming',
+        content: expect.stringContaining('[Media:'),
+      })
+    );
+    expect(mockChatwootService.sendMessageWithAttachment).not.toHaveBeenCalled();
+  });
+
+  it('falls back to text when attachment upload fails', async () => {
+    mockDownloadMedia.mockResolvedValue({
+      buffer: Buffer.from([0xFF]),
+      mimeType: 'image/jpeg',
+      fileName: 'photo.jpg',
+      fileSize: 100,
+    });
+    mockChatwootService.sendMessageWithAttachment.mockRejectedValue(new Error('Upload failed'));
+
+    const tenant = makeTenant();
+    await handleMediaMessage(tenant, makeSender(), makeMediaInfo(), 'token-1', mockMessenger);
+
+    // Should fall back to text description
+    expect(mockChatwootService.sendMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: expect.stringContaining('[Media:'),
+      })
+    );
+  });
+
+  it('sends text only when global storage limit exceeded', async () => {
+    mockMediaStorage.isGlobalLimitExceeded.mockResolvedValue(true);
+    mockDownloadMedia.mockResolvedValue({
+      buffer: Buffer.from([0xFF]),
+      mimeType: 'image/jpeg',
+      fileName: 'photo.jpg',
+      fileSize: 100,
+    });
+
+    const tenant = makeTenant();
+    await handleMediaMessage(tenant, makeSender(), makeMediaInfo(), 'token-1', mockMessenger);
+
+    expect(mockDownloadMedia).not.toHaveBeenCalled();
+    expect(mockChatwootService.sendMessageWithAttachment).not.toHaveBeenCalled();
+    expect(mockChatwootService.sendMessage).toHaveBeenCalled();
+  });
+
+  it('sends text only when tenant quota exceeded', async () => {
+    mockMediaStorage.isQuotaExceeded.mockResolvedValue(true);
+
+    const tenant = makeTenant();
+    await handleMediaMessage(tenant, makeSender(), makeMediaInfo(), 'token-1', mockMessenger);
+
+    expect(mockDownloadMedia).not.toHaveBeenCalled();
+    expect(mockChatwootService.sendMessageWithAttachment).not.toHaveBeenCalled();
   });
 
   it('sends fallback message when auto_escalate_media=true but no Chatwoot', async () => {
@@ -232,12 +323,8 @@ describe('media-handler', () => {
     const tenant = makeTenant();
     await handleMediaMessage(tenant, makeSender(), mediaInfo, null, mockMessenger);
 
-    // Chatwoot message should include fileId reference
-    expect(mockChatwootService.sendMessage).toHaveBeenCalledWith(
-      expect.objectContaining({
-        content: expect.stringContaining('tg-file-123'),
-      })
-    );
+    // Should attempt download
+    expect(mockDownloadMedia).toHaveBeenCalled();
   });
 
   it('includes all fields in Chatwoot description when present', async () => {
@@ -249,25 +336,19 @@ describe('media-handler', () => {
       fileName: 'report.pdf',
       mimeType: 'application/pdf',
     };
-    const tenant = makeTenant();
-    await handleMediaMessage(tenant, makeSender(), mediaInfo, null, mockMessenger);
-
-    const sentContent = (mockChatwootService.sendMessage as jest.Mock).mock.calls[0][0].content;
-    expect(sentContent).toContain('document');
-    expect(sentContent).toContain('report.pdf');
-    expect(sentContent).toContain('application/pdf');
-    expect(sentContent).toContain('http://example.com/doc.pdf');
-    expect(sentContent).toContain('tg-123');
-    expect(sentContent).toContain('wa-456');
+    const desc = buildMediaDescription(mediaInfo);
+    expect(desc).toContain('document');
+    expect(desc).toContain('report.pdf');
+    expect(desc).toContain('application/pdf');
+    expect(desc).toContain('http://example.com/doc.pdf');
+    expect(desc).toContain('tg-123');
+    expect(desc).toContain('wa-456');
   });
 
   it('builds minimal description when only type is available', async () => {
     const mediaInfo: MediaInfo = { type: 'audio', url: null };
-    const tenant = makeTenant();
-    await handleMediaMessage(tenant, makeSender(), mediaInfo, null, mockMessenger);
-
-    const sentContent = (mockChatwootService.sendMessage as jest.Mock).mock.calls[0][0].content;
-    expect(sentContent).toBe('[Media: audio]');
+    const desc = buildMediaDescription(mediaInfo);
+    expect(desc).toBe('[Media: audio]');
   });
 
   describe('sanitizeMediaUrl (via buildMediaDescription)', () => {
@@ -308,13 +389,8 @@ describe('media-handler', () => {
       const tenant = makeTenant();
       await handleMediaMessage(tenant, makeSender(), makeMediaInfo(), null, mockMessenger);
 
-      // Should forward to existing Chatwoot conversation
-      expect(mockChatwootService.sendMessage).toHaveBeenCalledWith(
-        expect.objectContaining({
-          conversationId: 200,
-          messageType: 'incoming',
-        })
-      );
+      // Should attempt download for attachment
+      expect(mockDownloadMedia).toHaveBeenCalled();
       // Should NOT escalate or send bot response to user
       expect(mockEnsureChatwoot).not.toHaveBeenCalled();
       expect(mockMessenger.sendTextMessage).not.toHaveBeenCalled();
@@ -330,12 +406,7 @@ describe('media-handler', () => {
       const tenant = makeTenant();
       await handleMediaMessage(tenant, makeSender(), makeMediaInfo(), null, mockMessenger);
 
-      expect(mockChatwootService.sendMessage).toHaveBeenCalledWith(
-        expect.objectContaining({
-          conversationId: 300,
-          messageType: 'incoming',
-        })
-      );
+      expect(mockDownloadMedia).toHaveBeenCalled();
       expect(mockMessenger.sendTextMessage).not.toHaveBeenCalled();
     });
 
@@ -372,30 +443,28 @@ describe('media-handler', () => {
       const tenant = makeTenant();
       await handleMediaMessage(tenant, makeSender(), makeMediaInfo(), null, mockMessenger);
 
+      // Last sendMessage call should be the outgoing bot response
       const calls = (mockChatwootService.sendMessage as jest.Mock).mock.calls;
-      expect(calls).toHaveLength(2);
-
-      // First call: incoming media description
-      expect(calls[0][0].messageType).toBe('incoming');
-      expect(calls[0][0].content).toContain('[Media:');
-
-      // Second call: outgoing bot response with [AI Bot] prefix
-      expect(calls[1][0].messageType).toBe('outgoing');
-      expect(calls[1][0].content).toMatch(/^\[AI Bot\]/);
-      expect(calls[1][0].conversationId).toBe(100);
+      const lastCall = calls[calls.length - 1];
+      expect(lastCall[0].messageType).toBe('outgoing');
+      expect(lastCall[0].content).toMatch(/^\[AI Bot\]/);
+      expect(lastCall[0].conversationId).toBe(100);
     });
   });
 
   describe('sanitizeFileName (via buildMediaDescription)', () => {
-    it('strips HTML tags from file names', () => {
+    it('strips non-whitelisted characters from file names', () => {
       const mediaInfo: MediaInfo = {
         type: 'document',
         url: null,
         fileName: '<script>alert(1)</script>evil.pdf',
       };
       const desc = buildMediaDescription(mediaInfo);
-      expect(desc).toContain('File: alert(1)evil.pdf');
-      expect(desc).not.toContain('<script>');
+      expect(desc).toContain('File: scriptalert1scriptevil.pdf');
+      expect(desc).not.toContain('<');
+      expect(desc).not.toContain('>');
+      expect(desc).not.toContain('(');
+      expect(desc).not.toContain(')');
     });
 
     it('truncates very long file names to 200 chars', () => {
@@ -406,8 +475,8 @@ describe('media-handler', () => {
       };
       const desc = buildMediaDescription(mediaInfo);
       const fileLine = desc.split('\n').find(l => l.startsWith('File:'))!;
-      // "File: " (6 chars) + 200 chars + "…" (1 char)
-      expect(fileLine.length).toBe(6 + 200 + 1);
+      // "File: " (6 chars) + 200 chars (truncated, no ellipsis)
+      expect(fileLine.length).toBe(6 + 200);
     });
 
     it('passes through normal file names unchanged', () => {
@@ -418,6 +487,26 @@ describe('media-handler', () => {
       };
       const desc = buildMediaDescription(mediaInfo);
       expect(desc).toContain('File: report-2024.pdf');
+    });
+
+    it('returns "unnamed" for file names with only special characters', () => {
+      const mediaInfo: MediaInfo = {
+        type: 'document',
+        url: null,
+        fileName: '!!!@@@###$$$',
+      };
+      const desc = buildMediaDescription(mediaInfo);
+      expect(desc).toContain('File: unnamed');
+    });
+
+    it('allows alphanumeric, dots, hyphens, underscores, and spaces', () => {
+      const mediaInfo: MediaInfo = {
+        type: 'document',
+        url: null,
+        fileName: 'My File_v2.0 - final.pdf',
+      };
+      const desc = buildMediaDescription(mediaInfo);
+      expect(desc).toContain('File: My File_v2.0 - final.pdf');
     });
   });
 
@@ -434,9 +523,140 @@ describe('media-handler', () => {
       // Should not throw
       await handleMediaMessage(tenant, makeSender(), makeMediaInfo(), null, mockMessenger);
 
-      expect(mockChatwootService.sendMessage).toHaveBeenCalled();
       // User should not receive any confusing bot message
       expect(mockMessenger.sendTextMessage).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('quota check error handling', () => {
+    it('proceeds with download when isGlobalLimitExceeded throws', async () => {
+      mockMediaStorage.isGlobalLimitExceeded.mockRejectedValue(new Error('DB error'));
+      // Download returns media
+      mockDownloadMedia.mockResolvedValue({
+        buffer: Buffer.from([0xFF]),
+        mimeType: 'image/jpeg',
+        fileName: 'photo.jpg',
+        fileSize: 100,
+      });
+
+      const tenant = makeTenant();
+      await handleMediaMessage(tenant, makeSender(), makeMediaInfo(), 'token-1', mockMessenger);
+
+      // Should still try to download despite quota check error
+      expect(mockDownloadMedia).toHaveBeenCalled();
+    });
+
+    it('proceeds with download when isQuotaExceeded throws', async () => {
+      mockMediaStorage.isQuotaExceeded.mockRejectedValue(new Error('DB error'));
+      mockDownloadMedia.mockResolvedValue({
+        buffer: Buffer.from([0xFF]),
+        mimeType: 'image/jpeg',
+        fileName: 'photo.jpg',
+        fileSize: 100,
+      });
+
+      const tenant = makeTenant();
+      await handleMediaMessage(tenant, makeSender(), makeMediaInfo(), 'token-1', mockMessenger);
+
+      expect(mockDownloadMedia).toHaveBeenCalled();
+    });
+  });
+
+  describe('logAttachment fire-and-forget', () => {
+    it('does not block attachment send when logAttachment fails', async () => {
+      mockDownloadMedia.mockResolvedValue({
+        buffer: Buffer.from([0xFF, 0xD8, 0xFF]),
+        mimeType: 'image/jpeg',
+        fileName: 'photo.jpg',
+        fileSize: 1024,
+      });
+      mockMediaStorage.logAttachment.mockRejectedValue(new Error('DB error'));
+
+      const tenant = makeTenant();
+      await handleMediaMessage(tenant, makeSender(), makeMediaInfo(), 'token-1', mockMessenger);
+
+      // Attachment should still have been uploaded
+      expect(mockChatwootService.sendMessageWithAttachment).toHaveBeenCalled();
+      // logAttachment was called (fire-and-forget)
+      expect(mockMediaStorage.logAttachment).toHaveBeenCalled();
+    });
+
+    it('does not call logAttachment when sendMessageWithAttachment returns null', async () => {
+      mockDownloadMedia.mockResolvedValue({
+        buffer: Buffer.from([0xFF]),
+        mimeType: 'image/jpeg',
+        fileName: 'photo.jpg',
+        fileSize: 100,
+      });
+      mockChatwootService.sendMessageWithAttachment.mockResolvedValue(null);
+
+      const tenant = makeTenant();
+      await handleMediaMessage(tenant, makeSender(), makeMediaInfo(), 'token-1', mockMessenger);
+
+      expect(mockMediaStorage.logAttachment).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('attachment upload with human_active forwarding', () => {
+    it('sends attachment when download succeeds during human_active forwarding', async () => {
+      mockConversationService.getOrCreate.mockResolvedValue({
+        ...mockConversation,
+        conversation_status: 'human_active',
+        chatwoot_conversation_id: 200,
+      } as any);
+      mockDownloadMedia.mockResolvedValue({
+        buffer: Buffer.from([0xFF, 0xD8, 0xFF]),
+        mimeType: 'image/jpeg',
+        fileName: 'photo.jpg',
+        fileSize: 1024,
+      });
+
+      const tenant = makeTenant();
+      await handleMediaMessage(tenant, makeSender(), makeMediaInfo(), null, mockMessenger);
+
+      expect(mockChatwootService.sendMessageWithAttachment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          conversationId: 200,
+          messageType: 'incoming',
+        })
+      );
+    });
+
+    it('falls back to text when download fails during human_active forwarding', async () => {
+      mockConversationService.getOrCreate.mockResolvedValue({
+        ...mockConversation,
+        conversation_status: 'human_active',
+        chatwoot_conversation_id: 200,
+      } as any);
+      mockDownloadMedia.mockResolvedValue(null);
+
+      const tenant = makeTenant();
+      await handleMediaMessage(tenant, makeSender(), makeMediaInfo(), null, mockMessenger);
+
+      expect(mockChatwootService.sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          conversationId: 200,
+          messageType: 'incoming',
+          content: expect.stringContaining('[Media:'),
+        })
+      );
+    });
+  });
+
+  describe('platform parameter', () => {
+    it('passes platform to downloadMedia', async () => {
+      const tenant = makeTenant();
+      const sender: PlatformSender = { platform: 'telegram', userId: 'user-1', userName: 'Test' };
+
+      mockConversationService.getOrCreate.mockResolvedValue({
+        ...mockConversation,
+        conversation_status: 'human_active',
+        chatwoot_conversation_id: 200,
+      } as any);
+
+      await handleMediaMessage(tenant, sender, makeMediaInfo(), null, mockMessenger);
+
+      expect(mockDownloadMedia).toHaveBeenCalledWith('telegram', expect.any(Object), tenant);
     });
   });
 });

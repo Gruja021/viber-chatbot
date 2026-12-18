@@ -1,9 +1,11 @@
 import axios from 'axios';
+import FormData from 'form-data';
 import { logger } from '../../config/logger';
 import { env } from '../../config/env';
 import {
   ChatwootSendMessageOptions,
   ChatwootCreateConversationOptions,
+  ChatwootSendAttachmentOptions,
 } from './chatwoot.types';
 
 const CHATWOOT_BASE_URL = env.CHATWOOT_BASE_URL;
@@ -52,6 +54,10 @@ export const chatwootService = {
     return this.findOrCreateConversation(options);
   },
 
+  /**
+   * Send a text message to a Chatwoot conversation.
+   * **Swallows errors** — logs and continues; callers do not need try/catch.
+   */
   async sendMessage(options: ChatwootSendMessageOptions): Promise<void> {
     try {
       await axios.post(
@@ -72,6 +78,10 @@ export const chatwootService = {
     }
   },
 
+  /**
+   * Add a private internal note to a Chatwoot conversation.
+   * **Swallows errors** — logs and continues; callers do not need try/catch.
+   */
   async addInternalNote(options: {
     chatwootApiToken: string;
     chatwootAccountId: number;
@@ -121,6 +131,10 @@ export const chatwootService = {
     }
   },
 
+  /**
+   * Assign a Chatwoot conversation to an agent.
+   * **Swallows errors** — logs and continues; callers do not need try/catch.
+   */
   async assignConversation(options: {
     chatwootApiToken: string;
     chatwootAccountId: number;
@@ -142,6 +156,66 @@ export const chatwootService = {
       );
     } catch (err) {
       logger.error({ err, conversationId: options.conversationId }, 'Failed to assign Chatwoot conversation');
+    }
+  },
+
+  /**
+   * Upload a file attachment to a Chatwoot conversation.
+   * **Throws on error** — callers must catch and handle the fallback (e.g. send text description).
+   */
+  async sendMessageWithAttachment(options: ChatwootSendAttachmentOptions): Promise<number | null> {
+    try {
+      const form = new FormData();
+      form.append('attachments[]', options.attachment.buffer, {
+        filename: options.attachment.fileName,
+        contentType: options.attachment.mimeType,
+      });
+      if (options.content) {
+        form.append('content', options.content);
+      }
+      form.append('message_type', options.messageType);
+
+      const response = await axios.post(
+        `${CHATWOOT_BASE_URL}/api/v1/accounts/${options.chatwootAccountId}/conversations/${options.conversationId}/messages`,
+        form,
+        {
+          headers: {
+            'api_access_token': options.chatwootApiToken,
+            ...form.getHeaders(),
+          },
+          maxContentLength: 25 * 1024 * 1024,
+          maxBodyLength: 25 * 1024 * 1024,
+        }
+      );
+
+      return response.data?.id || null;
+    } catch (err) {
+      logger.error({ err, conversationId: options.conversationId }, 'Failed to send Chatwoot attachment');
+      throw err;
+    }
+  },
+
+  /**
+   * Delete a message from a Chatwoot conversation.
+   * **Swallows errors** — safe for fire-and-forget usage (cleanup, best-effort deletion).
+   */
+  async deleteMessage(options: {
+    chatwootApiToken: string;
+    chatwootAccountId: number;
+    conversationId: number;
+    messageId: number;
+  }): Promise<void> {
+    try {
+      await axios.delete(
+        `${CHATWOOT_BASE_URL}/api/v1/accounts/${options.chatwootAccountId}/conversations/${options.conversationId}/messages/${options.messageId}`,
+        {
+          headers: {
+            'api_access_token': options.chatwootApiToken,
+          },
+        }
+      );
+    } catch (err) {
+      logger.error({ err, messageId: options.messageId }, 'Failed to delete Chatwoot message');
     }
   },
 };
