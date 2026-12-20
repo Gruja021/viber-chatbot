@@ -4,6 +4,36 @@ Hronološki pregled urađenog posla po datumima.
 
 ---
 
+## 2026-12-20
+- **Feature: Media Storage monitoring na admin dashboard-u**
+  - Backend: `GET /api/media-storage/stats` (globalni pregled svih tenanata) i `GET /api/media-storage/tenant/:id` (per-tenant usage)
+  - Oba endpointa zaštićena `adminAuth` middleware-om (tenanti nemaju pristup)
+  - UUID validacija na tenant ID parametru, verifikacija da tenant postoji (404 ako ne)
+  - Novi repository metodi: `getUsagePerTenant()` (JOIN tenants + media_attachments), `getTenantAttachmentCount()`
+  - Dashboard (`/dashboard`): nova kartica "Media Storage" — progress bar sa ukupnom globalnom potrošnjom (MB used / global limit), top 5 tenanata po potrošnji sa mini progress barovima
+  - Tenant Detail (`/tenants/:id`): nova kartica "Media Storage" — per-tenant usage/quota progress bar, attachment count, warn boja kad >80%
+  - Prikaz bez kvote: "X MB used (no limit)" kad je `media_storage_quota_mb` null
+  - Frontend tipovi: `MediaStorageStats`, `MediaStorageTenantUsage`, `MediaUsage`
+  - `TenantService`: `getMediaStorageStats()` i `getMediaUsage()` metodi
+  - Testovi: 15 novih repository testova, 11 novih route testova (auth, UUID validacija, tenant not found, error handling), 7 novih dashboard testova, 4 nova tenant-detail testa
+  - Ukupno: 1653 backend (77 suites), 650 frontend
+- **Feature: Media Storage Quota polje u tenant formi**
+  - `media_storage_quota_mb` input u tenant edit/create formi (10-10000 MB, null za unlimited)
+  - Default `null` (unlimited) — konzistentno sa hint tekstom "Leave empty for unlimited"
+  - Payload builder: `Number()` coercion, empty/null → `null`
+  - `loadTenant` patchValue sa `?? null` fallback
+  - Dodat tip u `CreateTenantInput` interfejs (type safety fix)
+- **Feature: Prikaz allocated vs unallocated storage na dashboard-u**
+  - "Allocated: X MB across N tenants (Y MB unallocated)" na Media Storage kartici
+  - `getAllocatedMb()` i `getTenantCountWithQuota()` helper metodi
+  - `Math.max(0, ...)` guard za slučaj over-provisioned kvota (sprečava negativan prikaz)
+- **Fix: 3 review issue-a**
+  - `CreateTenantInput` — dodat `media_storage_quota_mb` za TypeScript type safety
+  - Dashboard — `Math.max(0, ...)` za negativan unallocated prikaz
+  - Tenant form — default promenjen sa `100` na `null` (unlimited)
+- Testovi: 10 novih tenant-form testova, 2 nova dashboard testa
+  - Ukupno: 1653 backend (77 suites), 661 frontend
+
 ## 2026-12-16
 - **Feature: Media auto-eskalacija sa konfigurabilnom porukom (sva 3 kanala)**
   - Kad `auto_escalate_media=true` i Chatwoot konfigurisan → media opis se šalje agentu, korisnik dobija potvrdu

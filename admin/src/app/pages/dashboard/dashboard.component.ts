@@ -114,6 +114,10 @@ import { Tenant, SystemHealth, MediaStorageStats } from '../../core/models/tenan
                 <p class="storage-text">
                   {{ storageStats()!.total_used_mb }} MB / {{ storageStats()!.global_limit_mb }} MB used
                 </p>
+                <p class="storage-allocated">
+                  Allocated: {{ getAllocatedMb() }} MB across {{ getTenantCountWithQuota() }} tenants
+                  ({{ Math.max(0, storageStats()!.global_limit_mb - getAllocatedMb()) }} MB unallocated)
+                </p>
               </div>
               @if (topTenantsByStorage().length > 0) {
                 <h4 class="top-tenants-title">Top tenants</h4>
@@ -213,6 +217,7 @@ import { Tenant, SystemHealth, MediaStorageStats } from '../../core/models/tenan
     }
     .storage-usage { margin: 16px 0 8px; }
     .storage-text { margin: 8px 0 0; font-weight: 500; }
+    .storage-allocated { margin: 4px 0 0; font-size: 13px; color: #666; }
     .top-tenants-title { margin: 12px 0 8px; font-size: 14px; }
     .tenant-storage-row {
       display: flex;
@@ -252,6 +257,16 @@ export class DashboardComponent implements OnInit {
     const stats = this.storageStats();
     if (!stats || stats.global_limit_mb === 0) return 0;
     return Math.min(100, Math.round((stats.total_used_mb / stats.global_limit_mb) * 100));
+  }
+
+  getAllocatedMb(): number {
+    return (this.storageStats()?.tenant_usage ?? [])
+      .reduce((sum, t) => sum + (t.quota_mb ?? 0), 0);
+  }
+
+  getTenantCountWithQuota(): number {
+    return (this.storageStats()?.tenant_usage ?? [])
+      .filter(t => t.quota_mb !== null).length;
   }
 
   topTenantsByStorage() {

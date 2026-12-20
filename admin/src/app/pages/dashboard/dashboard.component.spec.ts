@@ -256,5 +256,23 @@ describe('DashboardComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Media Storage');
     expect(compiled.textContent).toContain('456.7 MB / 2000 MB used');
+    expect(compiled.textContent).toContain('Allocated: 500 MB across 1 tenants');
+    expect(compiled.textContent).toContain('1500 MB unallocated');
+  });
+
+  it('should calculate allocated MB from tenant quotas', () => {
+    fixture.detectChanges();
+    httpTesting.expectOne('/health').flush(makeSystemHealth());
+    httpTesting.expectOne('/api/tenants').flush([]);
+    httpTesting.expectOne('/api/media-storage/stats').flush(makeStorageStats({
+      tenant_usage: [
+        { tenant_id: 't-1', tenant_slug: 'a', firm_name: 'A', used_mb: 50, quota_mb: 200 },
+        { tenant_id: 't-2', tenant_slug: 'b', firm_name: 'B', used_mb: 10, quota_mb: 100 },
+        { tenant_id: 't-3', tenant_slug: 'c', firm_name: 'C', used_mb: 5, quota_mb: null },
+      ],
+    }));
+
+    expect(component.getAllocatedMb()).toBe(300);
+    expect(component.getTenantCountWithQuota()).toBe(2);
   });
 });

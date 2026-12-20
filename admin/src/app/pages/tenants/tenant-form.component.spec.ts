@@ -709,6 +709,56 @@ describe('TenantFormComponent', () => {
       expect(req.request.body.media_response_message).toBeNull();
       req.flush(makeTenant({ id: 'new-id', slug: 'media-co' }));
     });
+
+    it('should have default media_storage_quota_mb of null (unlimited)', () => {
+      expect(component.form.get('media_storage_quota_mb')?.value).toBeNull();
+    });
+
+    it('should validate media_storage_quota_mb min 10', () => {
+      component.form.get('media_storage_quota_mb')?.setValue(5);
+      expect(component.form.get('media_storage_quota_mb')?.hasError('min')).toBeTrue();
+    });
+
+    it('should validate media_storage_quota_mb max 10000', () => {
+      component.form.get('media_storage_quota_mb')?.setValue(20000);
+      expect(component.form.get('media_storage_quota_mb')?.hasError('max')).toBeTrue();
+    });
+
+    it('should accept valid media_storage_quota_mb', () => {
+      component.form.get('media_storage_quota_mb')?.setValue(500);
+      expect(component.form.get('media_storage_quota_mb')?.valid).toBeTrue();
+    });
+
+    it('should include media_storage_quota_mb in create payload', () => {
+      component.form.patchValue({
+        slug: 'storage-co',
+        firm_name: 'Storage Co',
+        media_storage_quota_mb: 250,
+      });
+      component.onSubmit();
+
+      const req = httpTesting.expectOne('/api/tenants');
+      expect(req.request.body.media_storage_quota_mb).toBe(250);
+      req.flush(makeTenant({ id: 'new-id', slug: 'storage-co' }));
+    });
+
+    it('should send null for empty media_storage_quota_mb (unlimited)', () => {
+      component.form.patchValue({
+        slug: 'unlimited-co',
+        firm_name: 'Unlimited Co',
+        media_storage_quota_mb: null,
+      });
+      component.onSubmit();
+
+      const req = httpTesting.expectOne('/api/tenants');
+      expect(req.request.body.media_storage_quota_mb).toBeNull();
+      req.flush(makeTenant({ id: 'new-id', slug: 'unlimited-co' }));
+    });
+
+    it('should show Media Storage Quota field in form', () => {
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.textContent).toContain('Media Storage Quota');
+    });
   });
 
   describe('AI Credit Limits in edit mode', () => {
@@ -757,6 +807,39 @@ describe('TenantFormComponent', () => {
       expect(req.request.method).toBe('PUT');
       expect(req.request.body.monthly_credit_limit).toBe(2000);
       expect(req.request.body.bonus_credits).toBe(100);
+      req.flush(makeTenant());
+    });
+
+    it('should load media_storage_quota_mb from tenant', () => {
+      setup('tenant-1');
+      fixture.detectChanges();
+      httpTesting.expectOne('/api/tenants/tenant-1').flush(
+        makeTenant({ media_storage_quota_mb: 500 })
+      );
+
+      expect(component.form.get('media_storage_quota_mb')?.value).toBe(500);
+    });
+
+    it('should load null media_storage_quota_mb from tenant', () => {
+      setup('tenant-1');
+      fixture.detectChanges();
+      httpTesting.expectOne('/api/tenants/tenant-1').flush(
+        makeTenant({ media_storage_quota_mb: null })
+      );
+
+      expect(component.form.get('media_storage_quota_mb')?.value).toBeNull();
+    });
+
+    it('should include media_storage_quota_mb in update payload', () => {
+      setup('tenant-1');
+      fixture.detectChanges();
+      httpTesting.expectOne('/api/tenants/tenant-1').flush(makeTenant());
+
+      component.form.patchValue({ media_storage_quota_mb: 1000 });
+      component.onSubmit();
+
+      const req = httpTesting.expectOne('/api/tenants/tenant-1');
+      expect(req.request.body.media_storage_quota_mb).toBe(1000);
       req.flush(makeTenant());
     });
 

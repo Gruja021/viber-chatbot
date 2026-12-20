@@ -303,6 +303,18 @@ const DAYS: DayOfWeek[] = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday
                   <mat-hint>Custom message when user sends an image/file. Leave empty for default.</mat-hint>
                 </mat-form-field>
               }
+
+              <mat-form-field appearance="outline" style="margin-top: 16px;">
+                <mat-label>Media Storage Quota (MB)</mat-label>
+                <input matInput formControlName="media_storage_quota_mb" type="number">
+                @if (form.get('media_storage_quota_mb')?.hasError('min')) {
+                  <mat-error>Minimum 10 MB</mat-error>
+                }
+                @if (form.get('media_storage_quota_mb')?.hasError('max')) {
+                  <mat-error>Maximum 10000 MB</mat-error>
+                }
+                <mat-hint>Max storage for media files per tenant. Leave empty for unlimited.</mat-hint>
+              </mat-form-field>
             </mat-card-content>
           </mat-card>
 
@@ -483,6 +495,7 @@ export class TenantFormComponent implements OnInit {
     credit_limit_message: [''],
     auto_escalate_media: [true],
     media_response_message: [''],
+    media_storage_quota_mb: [null, [Validators.min(10), Validators.max(10000)]],
     widget_color: ['', [Validators.pattern(/^#[0-9A-Fa-f]{6}$/)]],
     widget_bottom_offset: [null, [Validators.min(0), Validators.max(500)]],
     web_agent_timeout_seconds: [0, [Validators.min(0), Validators.max(86400)]],
@@ -582,6 +595,7 @@ export class TenantFormComponent implements OnInit {
       credit_limit_message: raw.credit_limit_message || null,
       auto_escalate_media: raw.auto_escalate_media,
       media_response_message: raw.media_response_message || null,
+      media_storage_quota_mb: raw.media_storage_quota_mb !== null && raw.media_storage_quota_mb !== '' ? Number(raw.media_storage_quota_mb) : null,
       widget_color: raw.widget_color || null,
       widget_bottom_offset: raw.widget_bottom_offset !== null && raw.widget_bottom_offset !== '' ? Number(raw.widget_bottom_offset) : null,
       web_agent_timeout_seconds: raw.web_agent_timeout_seconds ?? 0,
@@ -655,6 +669,7 @@ export class TenantFormComponent implements OnInit {
           credit_limit_message: t.credit_limit_message || '',
           auto_escalate_media: t.auto_escalate_media ?? true,
           media_response_message: t.media_response_message || '',
+          media_storage_quota_mb: t.media_storage_quota_mb ?? null,
           widget_color: t.widget_color || '',
           widget_bottom_offset: t.widget_bottom_offset ?? null,
           web_agent_timeout_seconds: t.web_agent_timeout_seconds ?? 0,
