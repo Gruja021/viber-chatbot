@@ -350,6 +350,121 @@ describe('portal.routes', () => {
     });
   });
 
+  // --- Change Password ---
+  describe('POST /api/portal/change-password', () => {
+    it('returns 401 without token', async () => {
+      const res = await request(app).post('/api/portal/change-password').send({
+        current_password: 'old', new_password: 'newpass123',
+      });
+      expect(res.status).toBe(401);
+    });
+
+    it('returns 400 when fields missing', async () => {
+      const res = await request(app)
+        .post('/api/portal/change-password')
+        .set('Authorization', TENANT_TOKEN)
+        .send({});
+      expect(res.status).toBe(400);
+    });
+
+    it('returns 400 when current_password missing', async () => {
+      const res = await request(app)
+        .post('/api/portal/change-password')
+        .set('Authorization', TENANT_TOKEN)
+        .send({ new_password: 'newpass123' });
+      expect(res.status).toBe(400);
+    });
+
+    it('returns 400 when new_password missing', async () => {
+      const res = await request(app)
+        .post('/api/portal/change-password')
+        .set('Authorization', TENANT_TOKEN)
+        .send({ current_password: 'oldpass' });
+      expect(res.status).toBe(400);
+    });
+
+    it('returns 400 when new_password too short', async () => {
+      const res = await request(app)
+        .post('/api/portal/change-password')
+        .set('Authorization', TENANT_TOKEN)
+        .send({ current_password: 'oldpass', new_password: 'short' });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('8 characters');
+    });
+
+    it('returns 400 when new_password too long', async () => {
+      const res = await request(app)
+        .post('/api/portal/change-password')
+        .set('Authorization', TENANT_TOKEN)
+        .send({ current_password: 'oldpass', new_password: 'x'.repeat(129) });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('Password too long');
+    });
+
+    it('returns 401 when current password is wrong', async () => {
+      mockTenantUserService.changePassword.mockRejectedValue(new Error('Invalid current password'));
+
+      const res = await request(app)
+        .post('/api/portal/change-password')
+        .set('Authorization', TENANT_TOKEN)
+        .send({ current_password: 'wrong', new_password: 'newpass123' });
+      expect(res.status).toBe(401);
+      expect(res.body.error).toContain('incorrect');
+    });
+
+    it('returns 200 on successful password change', async () => {
+      mockTenantUserService.changePassword.mockResolvedValue(undefined);
+
+      const res = await request(app)
+        .post('/api/portal/change-password')
+        .set('Authorization', TENANT_TOKEN)
+        .send({ current_password: 'oldpass', new_password: 'newpass123' });
+      expect(res.status).toBe(200);
+      expect(res.body.message).toContain('successfully');
+    });
+
+    it('passes userId from token to service', async () => {
+      mockTenantUserService.changePassword.mockResolvedValue(undefined);
+
+      await request(app)
+        .post('/api/portal/change-password')
+        .set('Authorization', TENANT_TOKEN)
+        .send({ current_password: 'oldpass', new_password: 'newpass123' });
+
+      expect(mockTenantUserService.changePassword).toHaveBeenCalledWith('u-1', 'oldpass', 'newpass123');
+    });
+
+    it('returns 500 when service throws unexpected error', async () => {
+      mockTenantUserService.changePassword.mockRejectedValue(new Error('DB down'));
+
+      const res = await request(app)
+        .post('/api/portal/change-password')
+        .set('Authorization', TENANT_TOKEN)
+        .send({ current_password: 'oldpass', new_password: 'newpass123' });
+      expect(res.status).toBe(500);
+    });
+
+    it('accepts new_password of exactly 8 characters', async () => {
+      mockTenantUserService.changePassword.mockResolvedValue(undefined);
+
+      const res = await request(app)
+        .post('/api/portal/change-password')
+        .set('Authorization', TENANT_TOKEN)
+        .send({ current_password: 'oldpass', new_password: '12345678' });
+      expect(res.status).toBe(200);
+    });
+
+    it('accepts new_password of exactly 128 characters', async () => {
+      mockTenantUserService.changePassword.mockResolvedValue(undefined);
+
+      const res = await request(app)
+        .post('/api/portal/change-password')
+        .set('Authorization', TENANT_TOKEN)
+        .send({ current_password: 'oldpass', new_password: 'x'.repeat(128) });
+      expect(res.status).toBe(200);
+    });
+  });
+
   // --- Protected routes ---
   describe('GET /api/portal/me', () => {
     it('returns 401 without token', async () => {

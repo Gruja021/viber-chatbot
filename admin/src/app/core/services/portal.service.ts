@@ -56,4 +56,11 @@ export class PortalService {
   resetPassword(token: string, password: string): Observable<{ message: string }> {
     return this.http.post<{ message: string }>(`${this.baseUrl}/api/portal/reset-password`, { token, password });
   }
+
+  changePassword(currentPassword: string, newPassword: string): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.baseUrl}/api/portal/change-password`, {
+      current_password: currentPassword,
+      new_password: newPassword,
+    });
+  }
 }

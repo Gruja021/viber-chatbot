@@ -62,3 +62,15 @@ export const resetPasswordRateLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: 'Too many password reset attempts, please try again later' },
 });
+
+export const changePasswordRateLimiter = rateLimit({
+  store: new RedisStore({
+    sendCommand: (...args: string[]) => (redis as any).call(...(args as [string, ...string[]])),
+    prefix: 'rate:changepw:',
+  }),
+  windowMs: 15 * 60 * 1000,
+  max: 10, // 10 attempts per 15 minutes per IP
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many password change attempts, please try again later' },
+});

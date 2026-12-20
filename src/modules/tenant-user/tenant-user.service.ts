@@ -120,6 +120,26 @@ export const tenantUserService = {
     }
   },
 
+  async changePassword(userId: string, currentPassword: string, newPassword: string): Promise<void> {
+    const user = await tenantUserRepository.findById(userId);
+    if (!user) {
+      throw new Error('User not found');
+    }
+
+    const valid = await bcrypt.compare(currentPassword, user.password_hash);
+    if (!valid) {
+      throw new Error('Invalid current password');
+    }
+
+    if (newPassword.length < MIN_PASSWORD_LENGTH || newPassword.length > MAX_PASSWORD_LENGTH) {
+      throw new Error(`Password must be between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters`);
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
+    await tenantUserRepository.updatePassword(userId, passwordHash);
+    logger.info(`Portal user changed password: ${user.email} tenant ${user.tenant_id}`);
+  },
+
   async resetPassword(rawToken: string, newPassword: string): Promise<boolean> {
     if (newPassword.length < MIN_PASSWORD_LENGTH || newPassword.length > MAX_PASSWORD_LENGTH) {
       throw new Error(`Password must be between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters`);

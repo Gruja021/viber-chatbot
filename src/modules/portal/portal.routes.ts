@@ -7,7 +7,7 @@ import { knowledgeBaseService } from '../knowledge-base/knowledge-base.service';
 import { knowledgeBaseRepository } from '../knowledge-base/knowledge-base.repository';
 import { analyticsService } from '../analytics/analytics.service';
 import { tenantAuth } from '../../middleware/tenant-auth';
-import { loginRateLimiter, forgotPasswordRateLimiter, resetPasswordRateLimiter } from '../../middleware/rate-limiter';
+import { loginRateLimiter, forgotPasswordRateLimiter, resetPasswordRateLimiter, changePasswordRateLimiter } from '../../middleware/rate-limiter';
 import { EscalationType } from '../escalation/escalation.types';
 import { AnalyticsPeriod } from '../analytics/analytics.types';
 
@@ -116,6 +116,46 @@ router.post('/reset-password', resetPasswordRateLimiter, async (req: Request, re
 
 // --- Protected routes ---
 router.use(tenantAuth);
+
+// POST /api/portal/change-password
+router.post('/change-password', changePasswordRateLimiter, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { current_password, new_password } = req.body;
+    if (!current_password || !new_password
+        || typeof current_password !== 'string' || typeof new_password !== 'string') {
+      res.status(400).json({ error: 'current_password and new_password are required' });
+      return;
+    }
+
+    if (current_password.length > 128) {
+      res.status(400).json({ error: 'Password too long' });
+      return;
+    }
+
+    if (new_password.length < 8) {
+      res.status(400).json({ error: 'Password must be at least 8 characters' });
+      return;
+    }
+
+    if (new_password.length > 128) {
+      res.status(400).json({ error: 'Password too long' });
+      return;
+    }
+
+    await tenantUserService.changePassword(req.tenantAuth!.userId, current_password, new_password);
+    res.json({ message: 'Password changed successfully' });
+  } catch (err: any) {
+    if (err.message === 'Invalid current password') {
+      res.status(401).json({ error: 'Current password is incorrect' });
+      return;
+    }
+    if (err.message === 'User not found') {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    next(err);
+  }
+});
 
 // GET /api/portal/me
 router.get('/me', async (req: Request, res: Response, next: NextFunction) => {

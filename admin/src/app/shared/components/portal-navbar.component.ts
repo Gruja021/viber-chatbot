@@ -25,6 +25,9 @@ import { AuthService } from '../../core/services/auth.service';
       <button mat-button routerLink="/portal/analytics">
         <mat-icon>analytics</mat-icon> Analytics
       </button>
+      <button mat-button routerLink="/portal/change-password">
+        <mat-icon>lock</mat-icon> Change Password
+      </button>
       <button mat-button (click)="logout()">
         <mat-icon>logout</mat-icon> Logout
       </button>

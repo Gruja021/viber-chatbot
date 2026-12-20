@@ -34,6 +34,7 @@ export const routes: Routes = [
       { path: 'escalations', loadComponent: () => import('./pages/portal/portal-escalations.component').then(m => m.PortalEscalationsComponent) },
       { path: 'knowledge-base', loadComponent: () => import('./pages/portal/portal-knowledge-base.component').then(m => m.PortalKnowledgeBaseComponent) },
       { path: 'analytics', loadComponent: () => import('./pages/portal/portal-analytics.component').then(m => m.PortalAnalyticsComponent) },
+      { path: 'change-password', loadComponent: () => import('./pages/portal/portal-change-password.component').then(m => m.PortalChangePasswordComponent) },
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
     ],
   },
