@@ -5,6 +5,22 @@ Hronološki pregled urađenog posla po datumima.
 ---
 
 ## 2026-12-20
+- **Feature: Portal Change Password**
+  - Backend: `POST /api/portal/change-password` — zaštićen `tenantAuth` middleware-om
+  - Service: `tenantUserService.changePassword()` — bcrypt compare + hash, `updatePassword()` setuje `password_changed_at`
+  - Validacija: oba polja required, string type check, min 8 / max 128 chars na oba passworda
+  - Error handling: 401 za pogrešan current password, 404 za obrisanog korisnika, 400 za validaciju
+  - Session invalidation: `password_changed_at` → `tenant-auth` middleware odbija stare tokene (iat check)
+  - Dedicated `changePasswordRateLimiter` (10 pokušaja / 15 min) — konzistentno sa ostalim password endpointima
+  - Frontend: `PortalChangePasswordComponent` — standalone komponenta sa 3 polja (current, new, confirm)
+  - Form validacija: min length, passwords match, disabled button dok nije validno
+  - Success state → "Password changed. Please log in again." + "Go to Login" (logout + redirect)
+  - Error state: 401 → "Current password is incorrect", ostalo → generic poruka
+  - `PortalService.changePassword()` HTTP metod (camelCase → snake_case mapping)
+  - Ruta: `/portal/change-password` (zaštićena `portalGuard`-om preko parent route-a)
+  - Navbar: "Change Password" dugme pre Logout-a
+  - Testovi: 11 backend (auth, validation, error paths, boundary), 11 frontend (form, states, errors)
+  - Ukupno: 1653 backend, 673 frontend
 - **Feature: Media Storage monitoring na admin dashboard-u**
   - Backend: `GET /api/media-storage/stats` (globalni pregled svih tenanata) i `GET /api/media-storage/tenant/:id` (per-tenant usage)
   - Oba endpointa zaštićena `adminAuth` middleware-om (tenanti nemaju pristup)

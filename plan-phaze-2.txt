@@ -80,11 +80,11 @@ BACKLOG / Budući taskovi:
 5. Potpuno brisanje agenta iz Chatwoot-a — Lako ✅ Implementirano
    DELETE endpoint već radi oba koraka: removeAgentFromInbox + removeAgentFromAccount.
 
-6. Password reset za portal korisnike — Lako
-   Potrebno: endpoint za reset lozinke tenant korisnika, email notifikacija ili admin-initiated reset.
+6. Password reset za portal korisnike — Lako ✅ Implementirano
+   Forgot password flow sa email linkom, crypto-random token, SHA-256 hash, 1h expiry, session invalidation.
 
-7. Portal user profile/settings stranica — Lako
-   Potrebno: stranica gde portal korisnik može da promeni svoje podatke (ime, email, lozinku).
+7. Portal change password — Lako
+   Potrebno: endpoint za promenu lozinke ulogovanog korisnika (current_password + new_password), UI u portalu.
 
 8. Portal self-serve user management — Srednje
    Tenant korisnici (admin rola) upravljaju drugim korisnicima svog tenanta (pozivanje, brisanje, uloge).
@@ -129,12 +129,10 @@ Faza 12: Write Operations Framework (read-only → read-write) — Teže
        AI tool: manage_subscription(action, customer_id)
        Akcije: aktivacija, pauziranje, otkazivanje pretplate.
 
-Faza 13: Novi kanali — Srednje
-  13a. WhatsApp podrška
-       Arhitektura je već platform-agnostična (PlatformMessenger interfejs).
-       Potrebno: novi WhatsAppMessenger, webhook receiver POST /api/whatsapp/webhook/:tenantSlug.
-       WhatsApp Business API (Meta) — zahteva verifikaciju i odobrenje.
-       Najveći kanal koji trenutno fali u poređenju sa konkurencijom.
+Faza 13: Novi kanali — Srednje ✅ WhatsApp implementiran
+  13a. WhatsApp podrška ✅ Implementirano
+       WhatsApp Cloud API integracija (Graph API v21.0), HMAC-SHA256 webhook verifikacija,
+       per-tenant phone_number_id routing, enkripcija access tokena, admin UI polja.
 
 Faza 14: AI Email podrška — Srednje
   Opcija 1: Chatwoot email inbox (bez AI) — samo konfiguracija, 10 min po tenantu.
@@ -166,6 +164,26 @@ Faza 15: Billing & Subscription Management — Teže
 
   Preporuka: implementirati tek kad bude dovoljno klijenata da se isplati automatizacija.
   Do tada — ručno upravljanje statusom tenanta kroz Admin Dashboard.
+
+Faza 16: Landing stranica (tellvivo.com) — Srednje
+  Prezentaciona stranica za potencijalne klijente na root domenu `tellvivo.com`.
+  Statički HTML/CSS/JS sajt (brz, SEO-friendly, bez framework-a).
+  Nginx servira direktno, odvojeno od app subdomena (`app.tellvivo.com`).
+
+  Sadržaj:
+  - Hero sekcija — šta je TellVivo, glavna poruka, CTA
+  - Features — pregled mogućnosti (AI chatbot, multi-kanal, CRM integracija...)
+  - Kako radi — 3-4 koraka (registracija → konfiguracija → pokretanje)
+  - Podržani kanali — Viber, Telegram, WhatsApp, Web Chat
+  - Cene / Paketi
+  - Kontakt forma ili CTA za demo
+  - FAQ sekcija
+
+  Tehnički:
+  - Fajlovi u `/opt/tellvivo/landing/` (ili `landing/` u repo-u)
+  - Nginx server blok za `tellvivo.com` → servira statičke fajlove
+  - Moderan, responsivan dizajn (mobile-first)
+  - Bez dependency-ja na Angular ili bilo koji framework
 
 ---
 KONKURENTSKA ANALIZA (StartAI.tech, decembar 2026):
