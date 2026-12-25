@@ -156,6 +156,20 @@ export interface CreditUsageSummary {
   }[];
 }
 
+// --- Supported AI Models ---
+
+export interface SupportedModel {
+  id: string;
+  multiplier: number;
+  is_default: boolean;
+}
+
+export interface SupportedModelsResponse {
+  models: SupportedModel[];
+  default_model: string;
+  unknown_model_multiplier: number;
+}
+
 // --- Multi-connector types ---
 
 export interface TenantConnector {

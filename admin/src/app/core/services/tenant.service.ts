@@ -10,6 +10,7 @@ import {
   CreditUsageSummary,
   MediaStorageStats,
   MediaUsage,
+  SupportedModelsResponse,
 } from '../models/tenant.model';
 import { environment } from '../../../environments/environment';
 
@@ -98,6 +99,12 @@ export class TenantService {
   getMediaUsage(tenantId: string): Observable<MediaUsage> {
     return this.http.get<MediaUsage>(
       `${this.baseUrl}/api/media-storage/tenant/${tenantId}`
+    );
+  }
+
+  getSupportedModels(): Observable<SupportedModelsResponse> {
+    return this.http.get<SupportedModelsResponse>(
+      `${this.baseUrl}/api/config/models`
     );
   }
 }

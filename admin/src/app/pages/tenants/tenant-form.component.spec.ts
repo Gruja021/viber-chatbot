@@ -14,6 +14,19 @@ describe('TenantFormComponent', () => {
   let router: Router;
   let snackBar: MatSnackBar;
 
+  const mockModelsResponse = {
+    models: [
+      { id: 'gpt-4o-mini', multiplier: 1, is_default: true },
+      { id: 'gpt-4o', multiplier: 16, is_default: false },
+    ],
+    default_model: 'gpt-4o-mini',
+    unknown_model_multiplier: 10,
+  };
+
+  function flushModelsRequest() {
+    httpTesting.expectOne('/api/config/models').flush(mockModelsResponse);
+  }
+
   function setup(routeId: string | null = null) {
     TestBed.configureTestingModule({
       imports: [TenantFormComponent],
@@ -39,6 +52,10 @@ describe('TenantFormComponent', () => {
     // Get snackBar from the component's own injector
     snackBar = fixture.debugElement.injector.get(MatSnackBar);
     spyOn(snackBar, 'open');
+
+    // Trigger ngOnInit and flush the models request it fires
+    fixture.detectChanges();
+    flushModelsRequest();
   }
 
   afterEach(() => {
@@ -54,7 +71,6 @@ describe('TenantFormComponent', () => {
   describe('Create mode', () => {
     beforeEach(() => {
       setup(null);
-      fixture.detectChanges();
     });
 
     it('should create', () => {
@@ -391,7 +407,6 @@ describe('TenantFormComponent', () => {
   describe('Conversation Mode', () => {
     beforeEach(() => {
       setup(null);
-      fixture.detectChanges();
     });
 
     it('should show AI-First hint when agent_timeout is 0', () => {
@@ -410,7 +425,6 @@ describe('TenantFormComponent', () => {
   describe('Working hours', () => {
     beforeEach(() => {
       setup(null);
-      fixture.detectChanges();
     });
 
     it('should detect disabled day', () => {
@@ -437,7 +451,6 @@ describe('TenantFormComponent', () => {
   describe('Handover keywords', () => {
     beforeEach(() => {
       setup(null);
-      fixture.detectChanges();
     });
 
     it('should add keyword', () => {
@@ -480,7 +493,6 @@ describe('TenantFormComponent', () => {
   describe('Auto-setup Chatwoot', () => {
     beforeEach(() => {
       setup(null);
-      fixture.detectChanges();
     });
 
     it('should have autoSetupChatwoot enabled by default', () => {
@@ -526,7 +538,6 @@ describe('TenantFormComponent', () => {
   describe('Auto-setup Chatwoot in edit mode', () => {
     beforeEach(() => {
       setup('tenant-1');
-      fixture.detectChanges();
       httpTesting.expectOne('/api/tenants/tenant-1').flush(makeTenant());
       fixture.detectChanges();
     });
@@ -541,7 +552,6 @@ describe('TenantFormComponent', () => {
   describe('Security — write-only token fields', () => {
     it('should set token fields to empty string when loading tenant (write-only)', () => {
       setup('tenant-1');
-      fixture.detectChanges();
       // Even if API somehow returned token values, the component should clear them
       httpTesting.expectOne('/api/tenants/tenant-1').flush(makeTenant());
 
@@ -554,7 +564,6 @@ describe('TenantFormComponent', () => {
 
     it('should not include empty token fields in update payload', () => {
       setup('tenant-1');
-      fixture.detectChanges();
       httpTesting.expectOne('/api/tenants/tenant-1').flush(makeTenant());
 
       // Submit without changing token fields (they remain empty)
@@ -572,7 +581,6 @@ describe('TenantFormComponent', () => {
 
     it('should include token in payload only when user enters a new value', () => {
       setup('tenant-1');
-      fixture.detectChanges();
       httpTesting.expectOne('/api/tenants/tenant-1').flush(makeTenant());
 
       component.form.patchValue({ viber_auth_token: 'new-viber-token' });
@@ -608,7 +616,6 @@ describe('TenantFormComponent', () => {
   describe('AI Credit Limits', () => {
     beforeEach(() => {
       setup(null);
-      fixture.detectChanges();
     });
 
     it('should have default monthly_credit_limit null (unlimited)', () => {
@@ -764,7 +771,6 @@ describe('TenantFormComponent', () => {
   describe('AI Credit Limits in edit mode', () => {
     it('should load credit fields from tenant', () => {
       setup('tenant-1');
-      fixture.detectChanges();
       httpTesting.expectOne('/api/tenants/tenant-1').flush(
         makeTenant({
           monthly_credit_limit: 1000,
@@ -784,7 +790,6 @@ describe('TenantFormComponent', () => {
 
     it('should load media_response_message from tenant', () => {
       setup('tenant-1');
-      fixture.detectChanges();
       httpTesting.expectOne('/api/tenants/tenant-1').flush(
         makeTenant({ media_response_message: 'Custom media msg' })
       );
@@ -794,7 +799,6 @@ describe('TenantFormComponent', () => {
 
     it('should include credit fields in update payload', () => {
       setup('tenant-1');
-      fixture.detectChanges();
       httpTesting.expectOne('/api/tenants/tenant-1').flush(makeTenant());
 
       component.form.patchValue({
@@ -812,7 +816,6 @@ describe('TenantFormComponent', () => {
 
     it('should load media_storage_quota_mb from tenant', () => {
       setup('tenant-1');
-      fixture.detectChanges();
       httpTesting.expectOne('/api/tenants/tenant-1').flush(
         makeTenant({ media_storage_quota_mb: 500 })
       );
@@ -822,7 +825,6 @@ describe('TenantFormComponent', () => {
 
     it('should load null media_storage_quota_mb from tenant', () => {
       setup('tenant-1');
-      fixture.detectChanges();
       httpTesting.expectOne('/api/tenants/tenant-1').flush(
         makeTenant({ media_storage_quota_mb: null })
       );
@@ -832,7 +834,6 @@ describe('TenantFormComponent', () => {
 
     it('should include media_storage_quota_mb in update payload', () => {
       setup('tenant-1');
-      fixture.detectChanges();
       httpTesting.expectOne('/api/tenants/tenant-1').flush(makeTenant());
 
       component.form.patchValue({ media_storage_quota_mb: 1000 });
@@ -845,7 +846,6 @@ describe('TenantFormComponent', () => {
 
     it('should show bonus_credits field only in edit mode', () => {
       setup('tenant-1');
-      fixture.detectChanges();
       httpTesting.expectOne('/api/tenants/tenant-1').flush(makeTenant());
       fixture.detectChanges();
 
@@ -858,7 +858,6 @@ describe('TenantFormComponent', () => {
   describe('Web Chat Widget', () => {
     it('should show Web Chat Widget section in form', () => {
       setup(null);
-      fixture.detectChanges();
 
       const compiled = fixture.nativeElement as HTMLElement;
       expect(compiled.textContent).toContain('Web Chat Widget');
@@ -866,14 +865,12 @@ describe('TenantFormComponent', () => {
 
     it('should have widget_color form control', () => {
       setup(null);
-      fixture.detectChanges();
 
       expect(component.form.get('widget_color')).toBeTruthy();
     });
 
     it('should validate hex color format', () => {
       setup(null);
-      fixture.detectChanges();
 
       component.form.get('widget_color')?.setValue('invalid');
       expect(component.form.get('widget_color')?.hasError('pattern')).toBeTrue();
@@ -884,7 +881,6 @@ describe('TenantFormComponent', () => {
 
     it('should accept empty widget_color', () => {
       setup(null);
-      fixture.detectChanges();
 
       component.form.get('widget_color')?.setValue('');
       expect(component.form.get('widget_color')?.valid).toBeTrue();
@@ -892,7 +888,6 @@ describe('TenantFormComponent', () => {
 
     it('should include widget_color in create payload', () => {
       setup(null);
-      fixture.detectChanges();
 
       component.form.patchValue({
         slug: 'widget-co',
@@ -908,7 +903,6 @@ describe('TenantFormComponent', () => {
 
     it('should send null for empty widget_color', () => {
       setup(null);
-      fixture.detectChanges();
 
       component.form.patchValue({
         slug: 'no-color',
@@ -924,7 +918,6 @@ describe('TenantFormComponent', () => {
 
     it('should load widget_color in edit mode', () => {
       setup('tenant-1');
-      fixture.detectChanges();
       httpTesting.expectOne('/api/tenants/tenant-1').flush(
         makeTenant({ widget_color: '#FF6B35' })
       );
@@ -937,7 +930,6 @@ describe('TenantFormComponent', () => {
   describe('Widget Bottom Offset', () => {
     it('should have widget_bottom_offset form control with default null', () => {
       setup(null);
-      fixture.detectChanges();
 
       const ctrl = component.form.get('widget_bottom_offset');
       expect(ctrl).toBeTruthy();
@@ -946,7 +938,6 @@ describe('TenantFormComponent', () => {
 
     it('should validate widget_bottom_offset min 0', () => {
       setup(null);
-      fixture.detectChanges();
 
       const ctrl = component.form.get('widget_bottom_offset');
       ctrl?.setValue(-1);
@@ -958,7 +949,6 @@ describe('TenantFormComponent', () => {
 
     it('should validate widget_bottom_offset max 500', () => {
       setup(null);
-      fixture.detectChanges();
 
       const ctrl = component.form.get('widget_bottom_offset');
       ctrl?.setValue(501);
@@ -970,7 +960,6 @@ describe('TenantFormComponent', () => {
 
     it('should include widget_bottom_offset in create payload', () => {
       setup(null);
-      fixture.detectChanges();
 
       component.form.patchValue({
         slug: 'offset-co',
@@ -986,7 +975,6 @@ describe('TenantFormComponent', () => {
 
     it('should send null for empty widget_bottom_offset', () => {
       setup(null);
-      fixture.detectChanges();
 
       component.form.patchValue({
         slug: 'no-offset',
@@ -1002,7 +990,6 @@ describe('TenantFormComponent', () => {
 
     it('should load widget_bottom_offset in edit mode', () => {
       setup('tenant-1');
-      fixture.detectChanges();
       httpTesting.expectOne('/api/tenants/tenant-1').flush(
         makeTenant({ widget_bottom_offset: 80 })
       );
@@ -1012,7 +999,6 @@ describe('TenantFormComponent', () => {
 
     it('should load null widget_bottom_offset as null in edit mode', () => {
       setup('tenant-1');
-      fixture.detectChanges();
       httpTesting.expectOne('/api/tenants/tenant-1').flush(
         makeTenant({ widget_bottom_offset: null })
       );
@@ -1025,7 +1011,6 @@ describe('TenantFormComponent', () => {
   describe('Web Chat Settings', () => {
     it('should have web_agent_timeout_seconds form control with default 0', () => {
       setup(null);
-      fixture.detectChanges();
 
       const ctrl = component.form.get('web_agent_timeout_seconds');
       expect(ctrl).toBeTruthy();
@@ -1034,14 +1019,12 @@ describe('TenantFormComponent', () => {
 
     it('should have web_escalation_message form control', () => {
       setup(null);
-      fixture.detectChanges();
 
       expect(component.form.get('web_escalation_message')).toBeTruthy();
     });
 
     it('should validate web_agent_timeout_seconds range', () => {
       setup(null);
-      fixture.detectChanges();
 
       const ctrl = component.form.get('web_agent_timeout_seconds');
       ctrl?.setValue(-1);
@@ -1056,7 +1039,6 @@ describe('TenantFormComponent', () => {
 
     it('should include web settings in create payload', () => {
       setup(null);
-      fixture.detectChanges();
 
       component.form.patchValue({
         slug: 'web-co',
@@ -1074,7 +1056,6 @@ describe('TenantFormComponent', () => {
 
     it('should send null for empty web_escalation_message', () => {
       setup(null);
-      fixture.detectChanges();
 
       component.form.patchValue({
         slug: 'web-co',
@@ -1090,7 +1071,6 @@ describe('TenantFormComponent', () => {
 
     it('should load web settings in edit mode', () => {
       setup('tenant-1');
-      fixture.detectChanges();
       httpTesting.expectOne('/api/tenants/tenant-1').flush(
         makeTenant({ web_agent_timeout_seconds: 45, web_escalation_message: 'Custom msg' })
       );
@@ -1101,7 +1081,6 @@ describe('TenantFormComponent', () => {
 
     it('should return correct web mode hint', () => {
       setup(null);
-      fixture.detectChanges();
 
       component.form.get('web_agent_timeout_seconds')?.setValue(0);
       expect(component.getWebModeHint()).toContain('AI responds immediately');
@@ -1115,7 +1094,6 @@ describe('TenantFormComponent', () => {
   describe('WhatsApp fields', () => {
     it('should have whatsapp form controls', () => {
       setup(null);
-      fixture.detectChanges();
 
       expect(component.form.get('whatsapp_phone_number_id')).toBeTruthy();
       expect(component.form.get('whatsapp_access_token')).toBeTruthy();
@@ -1123,7 +1101,6 @@ describe('TenantFormComponent', () => {
 
     it('should have empty whatsapp fields initially', () => {
       setup(null);
-      fixture.detectChanges();
 
       expect(component.form.get('whatsapp_phone_number_id')?.value).toBe('');
       expect(component.form.get('whatsapp_access_token')?.value).toBe('');
@@ -1131,7 +1108,6 @@ describe('TenantFormComponent', () => {
 
     it('should show WhatsApp Phone Number ID label in form', () => {
       setup(null);
-      fixture.detectChanges();
 
       const compiled = fixture.nativeElement as HTMLElement;
       expect(compiled.textContent).toContain('WhatsApp Phone Number ID');
@@ -1139,7 +1115,6 @@ describe('TenantFormComponent', () => {
 
     it('should include whatsapp fields in create payload', () => {
       setup(null);
-      fixture.detectChanges();
 
       component.form.patchValue({
         slug: 'wa-co',
@@ -1157,7 +1132,6 @@ describe('TenantFormComponent', () => {
 
     it('should load whatsapp_phone_number_id in edit mode', () => {
       setup('tenant-1');
-      fixture.detectChanges();
       httpTesting.expectOne('/api/tenants/tenant-1').flush(
         makeTenant({ whatsapp_phone_number_id: '987654321' })
       );
@@ -1167,7 +1141,6 @@ describe('TenantFormComponent', () => {
 
     it('should set hasExistingWhatsAppToken when tenant has token', () => {
       setup('tenant-1');
-      fixture.detectChanges();
       httpTesting.expectOne('/api/tenants/tenant-1').flush(
         makeTenant({ has_whatsapp_token: true })
       );
@@ -1178,7 +1151,6 @@ describe('TenantFormComponent', () => {
 
     it('should not set hasExistingWhatsAppToken when tenant has no token', () => {
       setup('tenant-1');
-      fixture.detectChanges();
       httpTesting.expectOne('/api/tenants/tenant-1').flush(
         makeTenant({ has_whatsapp_token: false })
       );
@@ -1188,7 +1160,6 @@ describe('TenantFormComponent', () => {
 
     it('should not include empty whatsapp_phone_number_id in update payload', () => {
       setup('tenant-1');
-      fixture.detectChanges();
       httpTesting.expectOne('/api/tenants/tenant-1').flush(
         makeTenant({ whatsapp_phone_number_id: '123' })
       );
@@ -1204,7 +1175,6 @@ describe('TenantFormComponent', () => {
 
     it('should include whatsapp_access_token in update payload when user enters new value', () => {
       setup('tenant-1');
-      fixture.detectChanges();
       httpTesting.expectOne('/api/tenants/tenant-1').flush(makeTenant());
 
       component.form.patchValue({ whatsapp_access_token: 'new-wa-token' });
@@ -1217,7 +1187,6 @@ describe('TenantFormComponent', () => {
 
     it('should render WhatsApp Phone Number ID as text input (not password)', () => {
       setup(null);
-      fixture.detectChanges();
 
       const compiled = fixture.nativeElement as HTMLElement;
       const phoneInput = compiled.querySelector('input[formControlName="whatsapp_phone_number_id"]');
@@ -1229,7 +1198,6 @@ describe('TenantFormComponent', () => {
   describe('Data Sources card', () => {
     it('should show "added after creation" hint in create mode', () => {
       setup(null);
-      fixture.detectChanges();
 
       const compiled = fixture.nativeElement as HTMLElement;
       expect(compiled.textContent).toContain('Data Sources');
@@ -1238,7 +1206,6 @@ describe('TenantFormComponent', () => {
 
     it('should show Manage Connectors link in edit mode', () => {
       setup('tenant-1');
-      fixture.detectChanges();
       httpTesting.expectOne('/api/tenants/tenant-1').flush(makeTenant());
       fixture.detectChanges();
 

@@ -15,7 +15,7 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatDividerModule } from '@angular/material/divider';
 import { NavbarComponent } from '../../shared/components/navbar.component';
 import { TenantService } from '../../core/services/tenant.service';
-import { DayOfWeek } from '../../core/models/tenant.model';
+import { DayOfWeek, SupportedModel } from '../../core/models/tenant.model';
 import { COMMA, ENTER } from '@angular/cdk/keycodes';
 import { MatChipInputEvent } from '@angular/material/chips';
 
@@ -143,8 +143,14 @@ const DAYS: DayOfWeek[] = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday
 
               <mat-form-field appearance="outline" class="full-width">
                 <mat-label>OpenAI Model</mat-label>
-                <input matInput formControlName="openai_model"
-                       placeholder="gpt-4o, gpt-4o-mini, gpt-3.5-turbo...">
+                <mat-select formControlName="openai_model">
+                  <mat-option [value]="''">— Use system default —</mat-option>
+                  @for (model of supportedModels(); track model.id) {
+                    <mat-option [value]="model.id">
+                      {{ model.id }} ({{ model.multiplier }}x credits){{ model.is_default ? ' ★' : '' }}
+                    </mat-option>
+                  }
+                </mat-select>
               </mat-form-field>
             </mat-card-content>
           </mat-card>
@@ -468,6 +474,7 @@ export class TenantFormComponent implements OnInit {
   hasExistingApiKey = signal(false);
   hasExistingWhatsAppToken = signal(false);
   autoSetupChatwoot = signal(true);
+  supportedModels = signal<SupportedModel[]>([]);
   tenantId = '';
   handoverKeywords: string[] = [];
   separatorKeyCodes = [ENTER, COMMA];
@@ -526,6 +533,10 @@ export class TenantFormComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.tenantService.getSupportedModels().subscribe({
+      next: (res) => this.supportedModels.set(res.models),
+    });
+
     const id = this.route.snapshot.paramMap.get('id');
     if (id) {
       this.isEdit.set(true);

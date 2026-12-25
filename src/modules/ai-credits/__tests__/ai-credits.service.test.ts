@@ -1,6 +1,6 @@
 import { aiCreditsService } from '../ai-credits.service';
 import { aiCreditsRepository } from '../ai-credits.repository';
-import { CREDIT_WEIGHTS } from '../ai-credits.types';
+import { CREDIT_WEIGHTS, getCreditCost, MODEL_MULTIPLIERS, BASE_CREDIT_WEIGHTS, UNKNOWN_MODEL_MULTIPLIER } from '../ai-credits.types';
 
 jest.mock('../ai-credits.repository');
 const mockRepo = aiCreditsRepository as jest.Mocked<typeof aiCreditsRepository>;
@@ -376,12 +376,93 @@ describe('aiCreditsService', () => {
     });
   });
 
-  describe('CREDIT_WEIGHTS', () => {
-    it('defines correct weights for all credit types', () => {
+  describe('CREDIT_WEIGHTS (backward compat)', () => {
+    it('defines correct base weights for all credit types', () => {
       expect(CREDIT_WEIGHTS.text_response).toBe(1);
       expect(CREDIT_WEIGHTS.database_search).toBe(2);
       expect(CREDIT_WEIGHTS.image_analysis).toBe(5);
       expect(CREDIT_WEIGHTS.pdf_analysis).toBe(10);
+    });
+  });
+
+  describe('getCreditCost (model-aware)', () => {
+    it('returns base weight for gpt-4o-mini (1x)', () => {
+      expect(getCreditCost('text_response', 'gpt-4o-mini')).toBe(1);
+      expect(getCreditCost('database_search', 'gpt-4o-mini')).toBe(2);
+    });
+
+    it('returns 16x weight for gpt-4o', () => {
+      expect(getCreditCost('text_response', 'gpt-4o')).toBe(16);
+      expect(getCreditCost('database_search', 'gpt-4o')).toBe(32);
+      expect(getCreditCost('image_analysis', 'gpt-4o')).toBe(80);
+      expect(getCreditCost('pdf_analysis', 'gpt-4o')).toBe(160);
+    });
+
+    it('returns 13x weight for gpt-4.1', () => {
+      expect(getCreditCost('text_response', 'gpt-4.1')).toBe(13);
+      expect(getCreditCost('database_search', 'gpt-4.1')).toBe(26);
+    });
+
+    it('returns 10x for unknown models (penalty multiplier)', () => {
+      expect(getCreditCost('text_response', 'some-future-model')).toBe(10);
+      expect(UNKNOWN_MODEL_MULTIPLIER).toBe(10);
+    });
+
+    it('returns 1x when model is null or undefined', () => {
+      expect(getCreditCost('text_response', null)).toBe(1);
+      expect(getCreditCost('text_response', undefined)).toBe(1);
+    });
+  });
+
+  describe('model-aware checkCredits', () => {
+    it('denies expensive model when cheap model would pass', async () => {
+      mockRepo.getTenantCreditInfo.mockResolvedValue({
+        monthly_credit_limit: 100,
+        credits_used: 90,
+        bonus_credits: 0,
+        per_conversation_message_limit: null,
+        credit_limit_message: null,
+      });
+
+      // gpt-4o-mini: cost=1, 90+1 <= 100 → allowed
+      const miniResult = await aiCreditsService.checkCredits('t-1', 'c-1', 'text_response', 'gpt-4o-mini');
+      expect(miniResult.allowed).toBe(true);
+
+      // gpt-4o: cost=16, 90+16 > 100 → denied
+      const fullResult = await aiCreditsService.checkCredits('t-1', 'c-1', 'text_response', 'gpt-4o');
+      expect(fullResult.allowed).toBe(false);
+    });
+  });
+
+  describe('model-aware deductCredits', () => {
+    it('deducts 16 credits for gpt-4o text_response', async () => {
+      mockRepo.checkAndDeductCredits.mockResolvedValue(true);
+      mockRepo.incrementConversationAiMessageCount.mockResolvedValue(1);
+      mockRepo.logCreditUsage.mockResolvedValue({} as any);
+
+      await aiCreditsService.deductCredits('t-1', 'c-1', 'text_response', null, 'gpt-4o');
+      expect(mockRepo.checkAndDeductCredits).toHaveBeenCalledWith('t-1', 16);
+      expect(mockRepo.logCreditUsage).toHaveBeenCalledWith(
+        't-1', 'c-1', 'text_response', 16, null, 'gpt-4o'
+      );
+    });
+
+    it('deducts 32 credits for gpt-4o database_search', async () => {
+      mockRepo.checkAndDeductCredits.mockResolvedValue(true);
+      mockRepo.incrementConversationAiMessageCount.mockResolvedValue(1);
+      mockRepo.logCreditUsage.mockResolvedValue({} as any);
+
+      await aiCreditsService.deductCredits('t-1', 'c-1', 'database_search', null, 'gpt-4o');
+      expect(mockRepo.checkAndDeductCredits).toHaveBeenCalledWith('t-1', 32);
+    });
+
+    it('deducts 1 credit for null model (defaults to 1x)', async () => {
+      mockRepo.checkAndDeductCredits.mockResolvedValue(true);
+      mockRepo.incrementConversationAiMessageCount.mockResolvedValue(1);
+      mockRepo.logCreditUsage.mockResolvedValue({} as any);
+
+      await aiCreditsService.deductCredits('t-1', 'c-1', 'text_response', null, null);
+      expect(mockRepo.checkAndDeductCredits).toHaveBeenCalledWith('t-1', 1);
     });
   });
 });
