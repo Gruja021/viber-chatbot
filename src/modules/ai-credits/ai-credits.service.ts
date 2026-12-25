@@ -1,6 +1,6 @@
 import { logger } from '../../config/logger';
 import { aiCreditsRepository } from './ai-credits.repository';
-import { CreditType, CREDIT_WEIGHTS, CreditCheckResult, TokenUsage, UsageSummary } from './ai-credits.types';
+import { CreditType, getCreditCost, CreditCheckResult, TokenUsage, UsageSummary } from './ai-credits.types';
 
 const DEFAULT_LIMIT_MESSAGE = 'Trenutno nismo u mogućnosti da odgovorimo automatski. Vaša poruka je prosleđena našem timu.';
 
@@ -8,11 +8,13 @@ export const aiCreditsService = {
   /**
    * Check if a tenant has enough credits for a given action.
    * Also checks per-conversation message limit.
+   * Cost is model-aware: expensive models consume more credits.
    */
   async checkCredits(
     tenantId: string,
     conversationId: string,
-    creditType: CreditType
+    creditType: CreditType,
+    model?: string | null
   ): Promise<CreditCheckResult> {
     const info = await aiCreditsRepository.getTenantCreditInfo(tenantId);
     if (!info) {
@@ -22,7 +24,7 @@ export const aiCreditsService = {
     // Check monthly credit limit
     if (info.monthly_credit_limit !== null) {
       const totalLimit = info.monthly_credit_limit + info.bonus_credits;
-      const cost = CREDIT_WEIGHTS[creditType];
+      const cost = getCreditCost(creditType, model);
       if (info.credits_used + cost > totalLimit) {
         return {
           allowed: false,
@@ -47,6 +49,7 @@ export const aiCreditsService = {
 
   /**
    * Deduct credits atomically and log the usage.
+   * Cost is model-aware: expensive models consume more credits.
    * Returns true if deduction succeeded.
    */
   async deductCredits(
@@ -56,11 +59,11 @@ export const aiCreditsService = {
     tokenUsage: TokenUsage | null,
     openaiModel: string | null
   ): Promise<boolean> {
-    const cost = CREDIT_WEIGHTS[creditType];
+    const cost = getCreditCost(creditType, openaiModel);
 
     const deducted = await aiCreditsRepository.checkAndDeductCredits(tenantId, cost);
     if (!deducted) {
-      logger.warn({ tenantId, creditType, cost }, 'Credit deduction failed — limit reached');
+      logger.warn({ tenantId, creditType, cost, model: openaiModel }, 'Credit deduction failed — limit reached');
       return false;
     }
 
@@ -77,7 +80,7 @@ export const aiCreditsService = {
       openaiModel
     );
 
-    logger.debug({ tenantId, conversationId, creditType, cost }, 'Credits deducted');
+    logger.debug({ tenantId, conversationId, creditType, cost, model: openaiModel }, 'Credits deducted');
     return true;
   },
 

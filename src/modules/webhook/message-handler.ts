@@ -375,10 +375,12 @@ async function callAIWithCreditCheck(
   messenger: PlatformMessenger
 ): Promise<AIResponse | null> {
   // Pre-check: monthly limit and per-conversation limit
+  const model = tenant.openai_model || 'gpt-4o-mini';
   const creditCheck = await aiCreditsService.checkCredits(
     tenant.id,
     conversation.id,
-    'text_response'
+    'text_response',
+    model
   );
 
   if (!creditCheck.allowed) {
@@ -419,7 +421,6 @@ async function callAIWithCreditCheck(
 
   // Determine credit type and deduct
   const creditType: CreditType = aiResponse.usedDatabaseSearch ? 'database_search' : 'text_response';
-  const model = tenant.openai_model || 'gpt-4o-mini';
   await aiCreditsService.deductCredits(
     tenant.id,
     conversation.id,
